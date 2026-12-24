@@ -215,10 +215,13 @@ fun InboxScreen(
 
     val inSelectionMode = state.selectedThreadIds.isNotEmpty()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+    ) {
+    Column(
+        modifier = Modifier.fillMaxSize()
     ) {
         // Header or contextual bulk action bar
         if (inSelectionMode) {
@@ -454,7 +457,7 @@ fun InboxScreen(
             else -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 24.dp)
+                    contentPadding = PaddingValues(bottom = 96.dp)
                 ) {
                     items(
                         items = state.conversations,
@@ -557,11 +560,31 @@ fun InboxScreen(
         }
     }
 
+    if (!inSelectionMode) {
+        androidx.compose.material3.FloatingActionButton(
+            onClick = onNewMessage,
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = androidx.compose.ui.graphics.Color.White,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 18.dp, bottom = 18.dp)
+                .size(56.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Edit,
+                contentDescription = "New message",
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+    } // end Box
+
     if (confirmDeleteSelected) {
         ConfirmActionDialog(
-            title = "Delete ${state.selectedThreadIds.size} conversations?",
-            message = "This permanently removes the selected conversations and their messages.",
-            confirmLabel = "Delete",
+            title = "Move ${state.selectedThreadIds.size} conversation(s) to Trash?",
+            message = "They will stay in Recently deleted for 30 days before permanent removal.",
+            confirmLabel = "Move to Trash",
             isDestructive = true,
             onConfirm = {
                 confirmDeleteSelected = false
@@ -573,9 +596,9 @@ fun InboxScreen(
 
     pendingDeleteSingle?.let { target ->
         ConfirmActionDialog(
-            title = "Delete conversation?",
-            message = "Delete all messages with ${target.displayName}?",
-            confirmLabel = "Delete",
+            title = "Move conversation to Trash?",
+            message = "Messages with ${target.displayName} will stay in Recently deleted for 30 days.",
+            confirmLabel = "Move to Trash",
             isDestructive = true,
             onConfirm = {
                 pendingDeleteSingle = null
@@ -587,15 +610,15 @@ fun InboxScreen(
 
     if (confirmDeletePromos) {
         ConfirmActionDialog(
-            title = "Delete all promotional SMS?",
-            message = "This will permanently delete all ${state.conversations.size} promotional conversations and their messages.",
-            confirmLabel = "Delete all",
+            title = "Move all promotional SMS to Trash?",
+            message = "All ${state.conversations.size} promotional conversations will move to Recently deleted for 30 days.",
+            confirmLabel = "Move to Trash",
             isDestructive = true,
             onConfirm = {
                 confirmDeletePromos = false
                 viewModel.deleteAllPromotions { deleted ->
                     scope.launch {
-                        snackbarHostState.showSnackbar("Deleted $deleted promotional conversation(s)")
+                        snackbarHostState.showSnackbar("Moved $deleted promotional conversation(s) to Trash")
                     }
                 }
             },

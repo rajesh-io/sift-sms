@@ -73,6 +73,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -104,6 +105,37 @@ class NewMessageViewModel @Inject constructor(
 
     private val _contacts = MutableStateFlow<List<DeviceContact>>(emptyList())
     val contacts: StateFlow<List<DeviceContact>> = _contacts
+
+    private val _existingThreadId = MutableStateFlow<Long?>(null)
+    val existingThreadId: StateFlow<Long?> = _existingThreadId
+
+    val existingMessages: StateFlow<List<com.sift.sms.domain.model.SmsMessage>> =
+        _existingThreadId
+            .flatMapLatest { tid ->
+                if (tid != null && tid > 0L) repository.observeMessages(tid)
+                else kotlinx.coroutines.flow.flowOf(emptyList())
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun resolveSimLabel(subscriptionId: Int, sims: List<SimInfo>): String? =
+        simHelper.resolveSimLabel(subscriptionId, sims)
+
+    fun lookupExistingThread(address: String) {
+        viewModelScope.launch {
+            val clean = address.trim()
+            val digits = clean.replace(Regex("[^0-9]"), "")
+            if (digits.length < 7 && !com.sift.sms.domain.classifier.SenderNormalizer.isAlphanumericSender(clean)) {
+                _existingThreadId.value = null
+                return@launch
+            }
+            val match = repository.findConversationByAddress(clean)
+            _existingThreadId.value = match?.threadId
+        }
+    }
+
+    fun clearExistingThread() {
+        _existingThreadId.value = null
+    }
 
     fun searchContacts(query: String) {
         viewModelScope.launch {
@@ -143,6 +175,8 @@ fun NewMessageScreen(
     val defaultSimId by viewModel.defaultSimId.collectAsStateWithLifecycle()
     val activeSims by viewModel.activeSims.collectAsStateWithLifecycle()
     val hasPhoneStatePermission by viewModel.hasPhoneStatePermission.collectAsStateWithLifecycle()
+    val existingThreadId by viewModel.existingThreadId.collectAsStateWithLifecycle()
+    val existingMessages by viewModel.existingMessages.collectAsStateWithLifecycle()
 
     var query by remember { mutableStateOf(initialRecipient) }
     var selectedNumber by remember { mutableStateOf(initialRecipient) }
@@ -172,6 +206,7 @@ fun NewMessageScreen(
                     selectedNumber = picked.phoneNumber
                     selectedDisplayName = picked.name
                     query = "${picked.name} (${picked.phoneNumber})"
+                    viewModel.lookupExistingThread(picked.phoneNumber)
                 }
             }
         }
@@ -192,6 +227,10 @@ fun NewMessageScreen(
     }
 
     val effectiveRecipient = selectedNumber.trim().ifEmpty { query.trim() }
+
+    LaunchedEffect(effectiveRecipient) {
+        viewModel.lookupExistingThread(effectiveRecipient)
+    }
 
     Column(
         modifier = Modifier
@@ -269,13 +308,13 @@ fun NewMessageScreen(
         }
         HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
 
-        // Contact suggestions list
+        // Contact suggestions OR previous conversation history
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
         ) {
-            if (selectedDisplayName == null && contacts.isNotEmpty()) {
+            if (selectedDisplayName == null && contacts.isNotEmpty() && existingMessages.isEmpty()) {
                 item {
                     Text(
                         text = "CONTACTS",
@@ -297,6 +336,7 @@ fun NewMessageScreen(
                                 selectedNumber = contact.phoneNumber
                                 selectedDisplayName = contact.name
                                 query = "${contact.name} (${contact.phoneNumber})"
+                                viewModel.lookupExistingThread(contact.phoneNumber)
                             }
                             .padding(horizontal = SiftSpacing.md, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -325,6 +365,78 @@ fun NewMessageScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                    }
+                }
+            } else if (existingMessages.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = SiftSpacing.md,
+                                end = SiftSpacing.md,
+                                top = SiftSpacing.sm,
+                                bottom = 6.dp
+                            ),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "PREVIOUS MESSAGES (${existingMessages.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SiftTheme.colors.mutedText
+                        )
+                        existingThreadId?.let { tid ->
+                            Text(
+                                text = "Open full chat",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { onThreadCreated(tid) }
+                            )
+                        }
+                    }
+                }
+                items(existingMessages, key = { "prev_${it.id}" }) { msg ->
+                    val isOutgoing = msg.direction == com.sift.sms.domain.model.MessageDirection.OUTGOING
+                    val simLabel = viewModel.resolveSimLabel(msg.subscriptionId, activeSims)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = SiftSpacing.md, vertical = 3.dp),
+                        horizontalAlignment = if (isOutgoing) Alignment.End else Alignment.Start
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .clip(
+                                    RoundedCornerShape(
+                                        topStart = 16.dp,
+                                        topEnd = 16.dp,
+                                        bottomStart = if (isOutgoing) 16.dp else 4.dp,
+                                        bottomEnd = if (isOutgoing) 4.dp else 16.dp
+                                    )
+                                )
+                                .background(
+                                    if (isOutgoing) SiftTheme.colors.outgoingBubble
+                                    else SiftTheme.colors.incomingBubble
+                                )
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = msg.body,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (isOutgoing) SiftTheme.colors.outgoingBubbleText
+                                else SiftTheme.colors.incomingBubbleText
+                            )
+                        }
+                        Text(
+                            text = buildString {
+                                append(com.sift.sms.ui.components.DateFormatters.formatMessageTime(msg.timestamp))
+                                if (simLabel != null) append(" · $simLabel")
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SiftTheme.colors.mutedText,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
+                        )
                     }
                 }
             }

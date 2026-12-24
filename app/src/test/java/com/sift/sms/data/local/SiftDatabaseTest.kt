@@ -165,4 +165,25 @@ class SiftDatabaseTest {
         assertThat(dao.observeTrashedConversations().first()).isEmpty()
         assertThat(dao.observeInboxConversations().first()).hasSize(1)
     }
+
+    @Test
+    fun `individually deleted messages appear in trash and restore`() = runTest {
+        dao.upsertConversation(
+            ConversationEntity(10, "+919876543210", "Priya", snippet = "Msg 2", lastTimestamp = 2000L, category = "personal")
+        )
+        val m1 = dao.insertMessage(
+            MessageEntity(threadId = 10, address = "+919876543210", body = "Msg 1", timestamp = 1000L, direction = "INCOMING", status = "RECEIVED", category = "personal")
+        )
+        dao.insertMessage(
+            MessageEntity(threadId = 10, address = "+919876543210", body = "Msg 2", timestamp = 2000L, direction = "INCOMING", status = "RECEIVED", category = "personal")
+        )
+        dao.moveMessagesToTrash(listOf(m1), 5000L)
+
+        assertThat(dao.observeMessagesForThread(10).first()).hasSize(1)
+        assertThat(dao.observeTrashedMessages().first().map { it.id }).containsExactly(m1)
+
+        dao.restoreMessagesFromTrash(listOf(m1))
+        assertThat(dao.observeTrashedMessages().first()).isEmpty()
+        assertThat(dao.observeMessagesForThread(10).first()).hasSize(2)
+    }
 }

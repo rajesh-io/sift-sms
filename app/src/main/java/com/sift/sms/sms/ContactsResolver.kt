@@ -49,11 +49,15 @@ class ContactsResolver @Inject constructor(
             return ContactInfo(displayName = clean, isKnownContact = false)
         }
 
-        cache.get(clean)?.let { return it }
+        val cacheKey = SenderNormalizer.normalizeForKey(clean)
+        cache.get(cacheKey)?.let { return it }
 
-        val result = queryPhoneLookup(clean) ?: ContactInfo(displayName = clean, isKnownContact = false)
-        cache.put(clean, result)
-        return result
+        val result = queryPhoneLookup(clean)
+        if (result != null && result.isKnownContact) {
+            cache.put(cacheKey, result)
+            return result
+        }
+        return ContactInfo(displayName = clean, isKnownContact = false)
     }
 
     /**

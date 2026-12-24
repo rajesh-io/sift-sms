@@ -55,7 +55,8 @@ import javax.inject.Inject
 
 @HiltViewModel
 class CollectionsViewModel @Inject constructor(
-    private val repository: SmsRepository
+    private val repository: SmsRepository,
+    val contactsResolver: com.sift.sms.sms.ContactsResolver
 ) : ViewModel() {
     val starred: StateFlow<List<SmsMessage>> = repository.observeStarredMessages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -72,9 +73,15 @@ class CollectionsViewModel @Inject constructor(
     val trashed: StateFlow<List<Conversation>> = repository.observeTrashedConversations()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val trashedMessages: StateFlow<List<SmsMessage>> = repository.observeTrashedMessages()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     init {
         viewModelScope.launch { repository.purgeExpiredTrash() }
     }
+
+    fun resolveDisplayName(address: String): String =
+        contactsResolver.resolve(address).displayName
 
     fun unstar(id: Long) {
         viewModelScope.launch { repository.toggleStar(id, false) }
@@ -88,8 +95,16 @@ class CollectionsViewModel @Inject constructor(
         viewModelScope.launch { repository.restoreConversationsFromTrash(listOf(threadId)) }
     }
 
+    fun restoreMessageFromTrash(messageId: Long) {
+        viewModelScope.launch { repository.restoreMessagesFromTrash(listOf(messageId)) }
+    }
+
     fun permanentlyDelete(threadId: Long) {
         viewModelScope.launch { repository.permanentlyDeleteConversations(listOf(threadId)) }
+    }
+
+    fun permanentlyDeleteMessage(messageId: Long) {
+        viewModelScope.launch { repository.permanentlyDeleteMessages(listOf(messageId)) }
     }
 
     fun emptyTrash() {
@@ -354,10 +369,23 @@ fun TrashScreen(
     onBack: () -> Unit,
     viewModel: CollectionsViewModel = hiltViewModel()
 ) {
-    val items by viewModel.trashed.collectAsStateWithLifecycle()
+    val conversations by viewModel.trashed.collectAsStateWithLifecycle()
+    val allTrashedMsgs by viewModel.trashedMessages.collectAsStateWithLifecycle()
+    val trashedThreadIds = androidx.compose.runtime.remember(conversations) {
+        conversations.map { it.threadId }.toSet()
+    }
+    // Show individually deleted messages only when their parent conversation isn't already listed above.
+    val individualMsgs = androidx.compose.runtime.remember(allTrashedMsgs, trashedThreadIds) {
+        allTrashedMsgs.filter { it.threadId !in trashedThreadIds }
+    }
+    val totalCount = conversations.size + individualMsgs.size
+
     var confirmEmpty by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     var pendingDeleteForever by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf<Conversation?>(null)
+    }
+    var pendingDeleteMsgForever by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<SmsMessage?>(null)
     }
 
     Column(
@@ -380,7 +408,7 @@ fun TrashScreen(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
-            if (items.isNotEmpty()) {
+            if (totalCount > 0) {
                 TextButton(onClick = { confirmEmpty = true }) {
                     Text(
                         text = "Empty",
@@ -391,7 +419,7 @@ fun TrashScreen(
         }
         HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
 
-        if (items.isEmpty()) {
+        if (totalCount == 0) {
             EmptyStateView(
                 icon = Icons.Rounded.DeleteOutline,
                 title = "Trash is empty",
@@ -399,62 +427,49 @@ fun TrashScreen(
             )
         } else {
             Text(
-                text = "Messages are permanently deleted after 30 days.",
+                text = "Items are permanently deleted after 30 days.",
                 style = MaterialTheme.typography.bodySmall,
                 color = SiftTheme.colors.mutedText,
                 modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = 10.dp)
             )
             LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(items, key = { it.threadId }) { conv ->
-                    val daysElapsed = ((System.currentTimeMillis() - (conv.deletedAt ?: System.currentTimeMillis())) /
-                        (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
-                    val daysLeft = (30L - daysElapsed).coerceAtLeast(1L)
+                if (conversations.isNotEmpty()) {
+                    item {
+                        com.sift.sms.ui.components.SettingsSectionHeader(title = "Conversations (${conversations.size})")
+                    }
+                    items(conversations, key = { "c_${it.threadId}" }) { conv ->
+                        val daysElapsed = ((System.currentTimeMillis() - (conv.deletedAt ?: System.currentTimeMillis())) /
+                            (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
+                        val daysLeft = (30L - daysElapsed).coerceAtLeast(1L)
 
-                    Column {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = SiftSpacing.md, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = conv.displayName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = conv.snippet.replace('\n', ' '),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "$daysLeft day${if (daysLeft == 1L) "" else "s"} left",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            IconButton(onClick = { viewModel.restoreFromTrash(conv.threadId) }) {
-                                Icon(
-                                    Icons.Rounded.Unarchive,
-                                    contentDescription = "Restore",
-                                    tint = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                            IconButton(onClick = { pendingDeleteForever = conv }) {
-                                Icon(
-                                    Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Delete forever",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
+                        TrashItemRow(
+                            title = conv.displayName,
+                            snippet = conv.snippet.replace('\n', ' '),
+                            daysLeft = daysLeft,
+                            onRestore = { viewModel.restoreFromTrash(conv.threadId) },
+                            onDeleteForever = { pendingDeleteForever = conv }
+                        )
+                    }
+                }
+
+                if (individualMsgs.isNotEmpty()) {
+                    item {
+                        com.sift.sms.ui.components.SettingsSectionHeader(title = "Messages (${individualMsgs.size})")
+                    }
+                    items(individualMsgs, key = { "m_${it.id}" }) { msg ->
+                        val daysElapsed = ((System.currentTimeMillis() - (msg.deletedAt ?: System.currentTimeMillis())) /
+                            (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
+                        val daysLeft = (30L - daysElapsed).coerceAtLeast(1L)
+                        val name = androidx.compose.runtime.remember(msg.address) {
+                            viewModel.resolveDisplayName(msg.address)
                         }
-                        HorizontalDivider(
-                            modifier = Modifier.padding(horizontal = SiftSpacing.md),
-                            thickness = 0.5.dp,
-                            color = SiftTheme.colors.hairline
+
+                        TrashItemRow(
+                            title = name,
+                            snippet = msg.body.replace('\n', ' '),
+                            daysLeft = daysLeft,
+                            onRestore = { viewModel.restoreMessageFromTrash(msg.id) },
+                            onDeleteForever = { pendingDeleteMsgForever = msg }
                         )
                     }
                 }
@@ -465,7 +480,7 @@ fun TrashScreen(
     if (confirmEmpty) {
         com.sift.sms.ui.components.ConfirmActionDialog(
             title = "Empty trash?",
-            message = "This will permanently delete all ${items.size} conversations from Trash and your device.",
+            message = "This will permanently delete all $totalCount item(s) from Trash and your device.",
             confirmLabel = "Empty trash",
             isDestructive = true,
             onConfirm = {
@@ -487,6 +502,77 @@ fun TrashScreen(
                 viewModel.permanentlyDelete(target.threadId)
             },
             onDismiss = { pendingDeleteForever = null }
+        )
+    }
+
+    pendingDeleteMsgForever?.let { target ->
+        com.sift.sms.ui.components.ConfirmActionDialog(
+            title = "Delete message forever?",
+            message = "This cannot be undone.",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                pendingDeleteMsgForever = null
+                viewModel.permanentlyDeleteMessage(target.id)
+            },
+            onDismiss = { pendingDeleteMsgForever = null }
+        )
+    }
+}
+
+@Composable
+private fun TrashItemRow(
+    title: String,
+    snippet: String,
+    daysLeft: Long,
+    onRestore: () -> Unit,
+    onDeleteForever: () -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SiftSpacing.md, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = snippet,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "$daysLeft day${if (daysLeft == 1L) "" else "s"} left",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            IconButton(onClick = onRestore) {
+                Icon(
+                    Icons.Rounded.Unarchive,
+                    contentDescription = "Restore",
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(onClick = onDeleteForever) {
+                Icon(
+                    Icons.Rounded.DeleteOutline,
+                    contentDescription = "Delete forever",
+                    tint = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(horizontal = SiftSpacing.md),
+            thickness = 0.5.dp,
+            color = SiftTheme.colors.hairline
         )
     }
 }

@@ -230,6 +230,12 @@ interface SiftDao {
     @Query("SELECT id FROM messages WHERE deletedAt IS NOT NULL AND deletedAt <= :cutoffTimestamp")
     suspend fun getExpiredTrashedMessageIds(cutoffTimestamp: Long): List<Long>
 
+    @Query("SELECT * FROM messages WHERE deletedAt IS NOT NULL ORDER BY deletedAt DESC")
+    fun observeTrashedMessages(): Flow<List<MessageEntity>>
+
+    @Query("SELECT id FROM messages WHERE deletedAt IS NOT NULL")
+    suspend fun getAllTrashedMessageIds(): List<Long>
+
     @Query("DELETE FROM messages WHERE id IN (:messageIds)")
     suspend fun deleteMessagesByIds(messageIds: List<Long>)
 

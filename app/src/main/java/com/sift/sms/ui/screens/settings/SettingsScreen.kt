@@ -258,14 +258,33 @@ fun SettingsScreen(
         // Privacy & Security
         item {
             SettingsSectionHeader(title = "Privacy & Security")
+            val context = androidx.compose.ui.platform.LocalContext.current
             SettingsRow(
                 icon = Icons.Rounded.Fingerprint,
                 title = "Biometric app lock",
-                subtitle = "Require fingerprint or face to open Sift",
+                subtitle = "Require fingerprint, face, or device PIN to open Sift",
                 trailing = {
                     Switch(
                         checked = prefs.biometricLockEnabled,
-                        onCheckedChange = viewModel::setBiometricLock
+                        onCheckedChange = { enable ->
+                            if (enable) {
+                                val bm = androidx.biometric.BiometricManager.from(context)
+                                val auth = androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                    androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                                if (bm.canAuthenticate(auth) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) {
+                                    viewModel.setBiometricLock(true)
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Biometric lock enabled. Sift will lock when you leave the app.")
+                                    }
+                                } else {
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar("Set up a fingerprint, face unlock, or screen lock in Android Settings first.")
+                                    }
+                                }
+                            } else {
+                                viewModel.setBiometricLock(false)
+                            }
+                        }
                     )
                 }
             )

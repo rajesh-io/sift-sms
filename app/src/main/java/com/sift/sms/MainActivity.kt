@@ -62,6 +62,15 @@ class MainActivity : FragmentActivity() {
 
     private var deepLinkThreadId by mutableStateOf<Long?>(null)
     private var deepLinkRecipient by mutableStateOf<String?>(null)
+    private var isUnlocked by mutableStateOf(false)
+    private var biometricLockActive = false
+
+    override fun onStop() {
+        super.onStop()
+        if (biometricLockActive) {
+            isUnlocked = false
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -70,8 +79,8 @@ class MainActivity : FragmentActivity() {
         parseIntent(intent)
 
         setContent {
-            val prefs by preferencesDataSource.preferences.collectAsStateWithLifecycle(
-                initialValue = AppPreferences()
+            val prefsOrNull by preferencesDataSource.preferences.collectAsStateWithLifecycle(
+                initialValue = null
             )
             val scope = rememberCoroutineScope()
 
@@ -79,7 +88,6 @@ class MainActivity : FragmentActivity() {
             var hasSmsPermissions by remember {
                 mutableStateOf(roleHelper.hasReadSmsPermission() && roleHelper.hasSendSmsPermission())
             }
-            var unlocked by remember { mutableStateOf(!prefs.biometricLockEnabled) }
 
             val roleLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.StartActivityForResult()
@@ -99,21 +107,32 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            LaunchedEffect(prefs.biometricLockEnabled) {
-                if (prefs.biometricLockEnabled && !unlocked) {
-                    promptBiometric { unlocked = true }
+            val prefs = prefsOrNull
+            LaunchedEffect(prefs?.biometricLockEnabled, isUnlocked) {
+                if (prefs == null) return@LaunchedEffect
+                biometricLockActive = prefs.biometricLockEnabled
+                if (prefs.biometricLockEnabled && !isUnlocked) {
+                    promptBiometric { isUnlocked = true }
                 } else if (!prefs.biometricLockEnabled) {
-                    unlocked = true
+                    isUnlocked = true
                 }
             }
 
             SiftSmsTheme(
-                themeMode = prefs.themeMode,
-                useDynamicColor = prefs.useDynamicColor
+                themeMode = prefs?.themeMode ?: AppPreferences().themeMode,
+                useDynamicColor = prefs?.useDynamicColor ?: false
             ) {
                 when {
-                    prefs.biometricLockEnabled && !unlocked -> {
-                        BiometricLockScreen(onUnlock = { promptBiometric { unlocked = true } })
+                    prefs == null -> {
+                        // Clean surface while DataStore loads (~10ms) to avoid flashing locked content
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(MaterialTheme.colorScheme.background)
+                        )
+                    }
+                    prefs.biometricLockEnabled && !isUnlocked -> {
+                        BiometricLockScreen(onUnlock = { promptBiometric { isUnlocked = true } })
                     }
                     !prefs.onboardingCompleted -> {
                         OnboardingScreen(

@@ -216,7 +216,8 @@ class SmsRepository @Inject constructor(
                     lastDirection = latest.direction,
                     lastOtpCode = if (latest.direction == "INCOMING") latest.otpCode else null,
                     messageCount = count,
-                    subscriptionId = latest.subscriptionId
+                    subscriptionId = latest.subscriptionId,
+                    deletedAt = existing?.deletedAt
                 )
             )
         }
@@ -333,6 +334,12 @@ class SmsRepository @Inject constructor(
         val threadId = smsProvider.getOrCreateThreadId(cleanAddress)
         val contact = contactsResolver.resolve(cleanAddress)
         val existing = dao.getConversation(threadId)
+        val resolvedName = when {
+            contact.isKnownContact -> contact.displayName
+            existing?.isKnownContact == true -> existing.displayName
+            else -> contact.displayName
+        }
+        val isKnown = contact.isKnownContact || (existing?.isKnownContact == true)
         val category = existing?.category ?: SmsCategory.PERSONAL.id
 
         val localId = dao.insertMessage(
@@ -354,9 +361,9 @@ class SmsRepository @Inject constructor(
             ConversationEntity(
                 threadId = threadId,
                 address = cleanAddress,
-                displayName = contact.displayName,
-                contactPhotoUri = contact.photoUri,
-                isKnownContact = contact.isKnownContact,
+                displayName = resolvedName,
+                contactPhotoUri = contact.photoUri ?: existing?.contactPhotoUri,
+                isKnownContact = isKnown,
                 snippet = cleanBody,
                 lastTimestamp = now,
                 unreadCount = 0,
@@ -369,7 +376,8 @@ class SmsRepository @Inject constructor(
                 lastDirection = MessageDirection.OUTGOING.name,
                 lastOtpCode = null,
                 messageCount = dao.countMessagesInThread(threadId),
-                subscriptionId = subscriptionId
+                subscriptionId = subscriptionId,
+                deletedAt = null
             )
         )
 
@@ -497,11 +505,36 @@ class SmsRepository @Inject constructor(
     }
 
     suspend fun emptyTrash(): Int = withContext(Dispatchers.IO) {
-        val ids = dao.getAllTrashedThreadIds()
-        if (ids.isNotEmpty()) {
-            permanentlyDeleteConversations(ids)
+        val threadIds = dao.getAllTrashedThreadIds()
+        if (threadIds.isNotEmpty()) {
+            permanentlyDeleteConversations(threadIds)
         }
-        ids.size
+        val msgIds = dao.getAllTrashedMessageIds()
+        if (msgIds.isNotEmpty()) {
+            permanentlyDeleteMessages(msgIds)
+        }
+        threadIds.size + msgIds.size
+    }
+
+    fun observeTrashedMessages(): Flow<List<SmsMessage>> =
+        dao.observeTrashedMessages().map { list -> list.map { it.toDomain() } }
+
+    suspend fun restoreMessagesFromTrash(messageIds: List<Long>) = withContext(Dispatchers.IO) {
+        if (messageIds.isEmpty()) return@withContext
+        val msgs = dao.getMessagesByIds(messageIds)
+        val affectedThreads = msgs.map { it.threadId }.toSet()
+        dao.restoreMessagesFromTrash(messageIds)
+        if (affectedThreads.isNotEmpty()) {
+            dao.restoreConversationsFromTrash(affectedThreads.toList())
+            affectedThreads.forEach { dao.refreshConversationMetadata(it) }
+        }
+    }
+
+    suspend fun permanentlyDeleteMessages(messageIds: List<Long>) = withContext(Dispatchers.IO) {
+        if (messageIds.isEmpty()) return@withContext
+        val msgs = dao.getMessagesByIds(messageIds)
+        msgs.mapNotNull { it.systemId }.forEach { smsProvider.deleteMessage(it) }
+        dao.deleteMessagesByIds(messageIds)
     }
 
     /** Permanently deletes conversations and messages that have been in Trash for >= 30 days. */
@@ -548,6 +581,22 @@ class SmsRepository @Inject constructor(
 
     suspend fun getOrCreateThreadId(address: String): Long = withContext(Dispatchers.IO) {
         smsProvider.getOrCreateThreadId(address)
+    }
+
+    /**
+     * Finds an existing non-trashed conversation matching [address] by exact or normalized phone key
+     * (e.g. matches "+91 98765-43210" with "9876543210").
+     */
+    suspend fun findConversationByAddress(address: String): Conversation? = withContext(Dispatchers.IO) {
+        val clean = address.trim()
+        if (clean.isEmpty()) return@withContext null
+        dao.getConversationByAddress(clean)?.takeIf { it.deletedAt == null }?.let { return@withContext it.toDomain() }
+        val targetKey = SenderNormalizer.normalizeForKey(clean)
+        if (targetKey.isEmpty()) return@withContext null
+        val candidates = dao.searchConversations(targetKey)
+        candidates.firstOrNull {
+            it.deletedAt == null && SenderNormalizer.normalizeForKey(it.address) == targetKey
+        }?.toDomain()
     }
 
     // ── Search ────────────────────────────────────────────────
