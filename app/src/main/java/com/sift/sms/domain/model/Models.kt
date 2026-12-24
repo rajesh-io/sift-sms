@@ -74,7 +74,8 @@ data class Conversation(
     val lastDirection: MessageDirection = MessageDirection.INCOMING,
     val lastOtpCode: String? = null,
     val messageCount: Int = 1,
-    val subscriptionId: Int = -1
+    val subscriptionId: Int = -1,
+    val deletedAt: Long? = null
 )
 
 data class SmsMessage(
@@ -91,7 +92,8 @@ data class SmsMessage(
     val category: SmsCategory,
     val otpCode: String? = null,
     val subscriptionId: Int = -1,
-    val isMultipart: Boolean = false
+    val isMultipart: Boolean = false,
+    val deletedAt: Long? = null
 )
 
 data class SimInfo(

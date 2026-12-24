@@ -51,6 +51,7 @@ import com.sift.sms.ui.screens.collections.ArchivedScreen
 import com.sift.sms.ui.screens.collections.BlockedSendersScreen
 import com.sift.sms.ui.screens.collections.SpamScreen
 import com.sift.sms.ui.screens.collections.StarredMessagesScreen
+import com.sift.sms.ui.screens.collections.TrashScreen
 import com.sift.sms.ui.screens.conversation.ContactDetailsScreen
 import com.sift.sms.ui.screens.conversation.ConversationScreen
 import com.sift.sms.ui.screens.conversation.NewMessageScreen
@@ -78,6 +79,7 @@ sealed class SiftRoute(val route: String) {
     }
     data object Starred : SiftRoute("starred")
     data object Archived : SiftRoute("archived")
+    data object Trash : SiftRoute("trash")
     data object Spam : SiftRoute("spam")
     data object Blocked : SiftRoute("blocked")
 }
@@ -193,6 +195,7 @@ fun SiftNavHost(
                     onNewMessage = { navController.navigate(SiftRoute.NewMessage.create()) },
                     onOpenArchived = { navController.navigate(SiftRoute.Archived.route) },
                     onOpenStarred = { navController.navigate(SiftRoute.Starred.route) },
+                    onOpenTrash = { navController.navigate(SiftRoute.Trash.route) },
                     onOpenSpam = { navController.navigate(SiftRoute.Spam.route) },
                     onRequestDefaultSms = onRequestDefaultSms,
                     snackbarHostState = snackbarHostState
@@ -204,6 +207,7 @@ fun SiftNavHost(
                     onOpenCategory = { cat -> navController.navigate(SiftRoute.CategoryInbox.create(cat.id)) },
                     onOpenStarred = { navController.navigate(SiftRoute.Starred.route) },
                     onOpenArchived = { navController.navigate(SiftRoute.Archived.route) },
+                    onOpenTrash = { navController.navigate(SiftRoute.Trash.route) },
                     onOpenSpam = { navController.navigate(SiftRoute.Spam.route) }
                 )
             }
@@ -289,6 +293,12 @@ fun SiftNavHost(
                 ArchivedScreen(
                     onBack = { navController.popBackStack() },
                     onOpenConversation = { id -> navController.navigate(SiftRoute.Conversation.create(id)) }
+                )
+            }
+
+            composable(SiftRoute.Trash.route) {
+                TrashScreen(
+                    onBack = { navController.popBackStack() }
                 )
             }
 

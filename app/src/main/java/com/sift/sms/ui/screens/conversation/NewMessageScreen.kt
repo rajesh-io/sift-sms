@@ -83,11 +83,20 @@ import javax.inject.Inject
 class NewMessageViewModel @Inject constructor(
     private val repository: SmsRepository,
     val contactsResolver: ContactsResolver,
-    simHelper: SimHelper,
+    private val simHelper: SimHelper,
     preferencesDataSource: PreferencesDataSource
 ) : ViewModel() {
 
-    val activeSims: List<SimInfo> = simHelper.getActiveSims()
+    private val _activeSims = MutableStateFlow(simHelper.getActiveSims())
+    val activeSims: StateFlow<List<SimInfo>> = _activeSims
+
+    private val _hasPhoneStatePermission = MutableStateFlow(simHelper.hasPhoneStatePermission())
+    val hasPhoneStatePermission: StateFlow<Boolean> = _hasPhoneStatePermission
+
+    fun refreshSims() {
+        _hasPhoneStatePermission.value = simHelper.hasPhoneStatePermission()
+        _activeSims.value = simHelper.getActiveSims()
+    }
 
     val defaultSimId: StateFlow<Int> = preferencesDataSource.preferences
         .map { it.defaultSimId }
@@ -132,6 +141,8 @@ fun NewMessageScreen(
 ) {
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
     val defaultSimId by viewModel.defaultSimId.collectAsStateWithLifecycle()
+    val activeSims by viewModel.activeSims.collectAsStateWithLifecycle()
+    val hasPhoneStatePermission by viewModel.hasPhoneStatePermission.collectAsStateWithLifecycle()
 
     var query by remember { mutableStateOf(initialRecipient) }
     var selectedNumber by remember { mutableStateOf(initialRecipient) }
@@ -141,6 +152,16 @@ fun NewMessageScreen(
     var selectedSimIndex by remember { mutableIntStateOf(0) }
     var simInitialized by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    val phonePermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.refreshSims()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshSims()
+    }
 
     val contactPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -156,9 +177,9 @@ fun NewMessageScreen(
         }
     }
 
-    LaunchedEffect(viewModel.activeSims, defaultSimId) {
-        if (!simInitialized && viewModel.activeSims.isNotEmpty() && defaultSimId >= 0) {
-            val idx = viewModel.activeSims.indexOfFirst { it.subscriptionId == defaultSimId }
+    LaunchedEffect(activeSims, defaultSimId) {
+        if (!simInitialized && activeSims.isNotEmpty() && defaultSimId >= 0) {
+            val idx = activeSims.indexOfFirst { it.subscriptionId == defaultSimId }
             if (idx >= 0) selectedSimIndex = idx
             simInitialized = true
         }
@@ -317,7 +338,33 @@ fun NewMessageScreen(
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = SiftSpacing.sm, vertical = 8.dp)
         ) {
-            if (viewModel.activeSims.size > 1) {
+            if (!hasPhoneStatePermission) {
+                Row(
+                    modifier = Modifier
+                        .padding(start = 6.dp, bottom = 6.dp)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .border(1.dp, SiftTheme.colors.hairline, RoundedCornerShape(999.dp))
+                        .clickable {
+                            phonePermLauncher.launch(android.Manifest.permission.READ_PHONE_STATE)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        Icons.Rounded.SimCard,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Text(
+                        text = "Tap to enable SIM 1 / SIM 2 switcher",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            } else if (activeSims.size > 1) {
                 Row(
                     modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -328,7 +375,7 @@ fun NewMessageScreen(
                         style = MaterialTheme.typography.labelSmall,
                         color = SiftTheme.colors.mutedText
                     )
-                    viewModel.activeSims.forEachIndexed { idx, sim ->
+                    activeSims.forEachIndexed { idx, sim ->
                         val active = selectedSimIndex == idx
                         Row(
                             modifier = Modifier
@@ -410,7 +457,7 @@ fun NewMessageScreen(
                         )
                         .clickable(enabled = canSend) {
                             sending = true
-                            val subId = viewModel.activeSims.getOrNull(selectedSimIndex)?.subscriptionId ?: -1
+                            val subId = activeSims.getOrNull(selectedSimIndex)?.subscriptionId ?: -1
                             viewModel.sendNewMessage(
                                 recipient = effectiveRecipient,
                                 body = body.trim(),

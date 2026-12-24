@@ -146,4 +146,23 @@ class SiftDatabaseTest {
         assertThat(dao.observeSpamConversations().first()).hasSize(1)
         assertThat(dao.getCategoryOverride("HDFCBK")).isEqualTo("transactions")
     }
+
+    @Test
+    fun `trash soft-deletes restores and detects expired threads`() = runTest {
+        val now = 100L * 24L * 60L * 60L * 1000L
+        val thirtyOneDaysAgo = now - (31L * 24L * 60L * 60L * 1000L)
+        dao.upsertConversation(
+            ConversationEntity(9, "+919876543210", "Aarav", snippet = "Old chat", lastTimestamp = 1000L, category = "personal")
+        )
+        dao.moveConversationsToTrash(listOf(9L), thirtyOneDaysAgo)
+        assertThat(dao.observeInboxConversations().first()).isEmpty()
+        assertThat(dao.observeTrashedConversations().first()).hasSize(1)
+
+        val cutoff = now - (30L * 24L * 60L * 60L * 1000L)
+        assertThat(dao.getExpiredTrashedThreadIds(cutoff)).containsExactly(9L)
+
+        dao.restoreConversationsFromTrash(listOf(9L))
+        assertThat(dao.observeTrashedConversations().first()).isEmpty()
+        assertThat(dao.observeInboxConversations().first()).hasSize(1)
+    }
 }

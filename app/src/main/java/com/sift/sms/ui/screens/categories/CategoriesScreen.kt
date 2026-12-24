@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Star
@@ -73,6 +74,7 @@ fun CategoriesScreen(
     onOpenCategory: (SmsCategory) -> Unit,
     onOpenStarred: () -> Unit,
     onOpenArchived: () -> Unit,
+    onOpenTrash: () -> Unit,
     onOpenSpam: () -> Unit,
     viewModel: CategoriesViewModel = hiltViewModel()
 ) {
@@ -183,6 +185,12 @@ fun CategoriesScreen(
                 title = "Archived",
                 subtitle = "Hidden from inbox without deleting",
                 onClick = onOpenArchived
+            )
+            SettingsRow(
+                icon = androidx.compose.material.icons.Icons.Rounded.DeleteOutline,
+                title = "Recently deleted",
+                subtitle = "Kept for 30 days before permanent removal",
+                onClick = onOpenTrash
             )
             SettingsRow(
                 icon = Icons.Rounded.Report,

@@ -10,6 +10,7 @@ import androidx.room.PrimaryKey
         Index(value = ["lastTimestamp"]),
         Index(value = ["category"]),
         Index(value = ["isArchived", "isSpam", "lastTimestamp"]),
+        Index(value = ["deletedAt"]),
         Index(value = ["address"])
     ]
 )
@@ -31,7 +32,8 @@ data class ConversationEntity(
     val lastDirection: String = "INCOMING",
     val lastOtpCode: String? = null,
     val messageCount: Int = 1,
-    val subscriptionId: Int = -1
+    val subscriptionId: Int = -1,
+    val deletedAt: Long? = null
 )
 
 @Entity(
@@ -41,7 +43,8 @@ data class ConversationEntity(
         Index(value = ["systemId"], unique = true),
         Index(value = ["isStarred"]),
         Index(value = ["category"]),
-        Index(value = ["timestamp"])
+        Index(value = ["timestamp"]),
+        Index(value = ["deletedAt"])
     ]
 )
 data class MessageEntity(
@@ -58,7 +61,8 @@ data class MessageEntity(
     val category: String = "other",
     val otpCode: String? = null,
     val subscriptionId: Int = -1,
-    val isMultipart: Boolean = false
+    val isMultipart: Boolean = false,
+    val deletedAt: Long? = null
 )
 
 @Entity(tableName = "blocked_senders")

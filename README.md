@@ -12,6 +12,8 @@ Sift combines automatic local categorization (Personal, Transactions, OTP & Auth
 - **Minimalist Inbox & Design System**: Independently tuned warm-paper light theme and OLED graphite dark theme with Signal Vermilion accents, tabular numerals, swipe-to-archive/delete, multi-select bulk actions, and one-tap OTP copy pills.
 - **Full Conversation Experience**: Incoming/outgoing bubbles, date separators, delivery status ticks, sticky OTP copy banner, dual-SIM selector, message starring, forwarding/sharing, message details sheet, and category reassignment.
 - **Fast Local Search**: Debounced search across message text, contact names, and phone numbers with date filters, quick filters, recent search history, and inline match highlighting.
+- **30-Day Recently Deleted (Trash)**: Soft-deletes conversations and messages for 30 days with one-tap restore, manual delete-forever/empty trash, and automatic expiry purge in `SmsSyncWorker` (Room `v2` non-destructive migration).
+- **Dual-SIM & Link Safety**: Displays `SIM 1` / `SIM 2` labels on messages, lets you switch SIMs before sending, uses 12-hour time (`h:mm a`), and offers copyable SMS link chips with an optional phishing warning dialog.
 - **Privacy Controls**: Configurable notification preview privacy (`Full`, `Sender only`, `Hidden`), quiet promotions by default, and optional biometric app lock.
 
 ## Tech Stack

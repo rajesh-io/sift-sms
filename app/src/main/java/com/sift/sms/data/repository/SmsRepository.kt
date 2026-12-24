@@ -72,6 +72,9 @@ class SmsRepository @Inject constructor(
     fun observeSpamConversations(): Flow<List<Conversation>> =
         dao.observeSpamConversations().map { list -> list.map { it.toDomain() } }
 
+    fun observeTrashedConversations(): Flow<List<Conversation>> =
+        dao.observeTrashedConversations().map { list -> list.map { it.toDomain() } }
+
     fun observeConversation(threadId: Long): Flow<Conversation?> =
         dao.observeConversation(threadId).map { it?.toDomain() }
 
@@ -163,6 +166,13 @@ class SmsRepository @Inject constructor(
         }
 
         dao.insertMessages(newMessages)
+
+        // Backfill subscriptionId for any previously synced messages stored with -1
+        for (rec in records) {
+            if (rec.subscriptionId >= 0) {
+                dao.backfillMessageSubscriptionId(rec.systemId, rec.subscriptionId)
+            }
+        }
 
         // Rebuild metadata for every touched thread
         val conversationUpdates = ArrayList<ConversationEntity>(touchedThreads.size)
@@ -443,16 +453,40 @@ class SmsRepository @Inject constructor(
         dao.refreshConversationMetadata(msg.threadId)
     }
 
+    /** Moves individual messages to Trash for 30 days (does not delete from Telephony provider yet). */
     suspend fun deleteMessages(messageIds: List<Long>) = withContext(Dispatchers.IO) {
         if (messageIds.isEmpty()) return@withContext
         val msgs = dao.getMessagesByIds(messageIds)
         val affectedThreads = msgs.map { it.threadId }.toSet()
-        msgs.mapNotNull { it.systemId }.forEach { smsProvider.deleteMessage(it) }
-        dao.deleteMessagesByIds(messageIds)
-        affectedThreads.forEach { dao.refreshConversationMetadata(it) }
+        val now = System.currentTimeMillis()
+        dao.moveMessagesToTrash(messageIds, now)
+        affectedThreads.forEach { tid ->
+            val remaining = dao.countMessagesInThread(tid)
+            if (remaining == 0) {
+                dao.moveConversationsToTrash(listOf(tid), now)
+            } else {
+                dao.refreshConversationMetadata(tid)
+            }
+        }
     }
 
+    /** Moves conversations to Trash (Recently Deleted) for 30 days before permanent deletion. */
     suspend fun deleteConversations(threadIds: List<Long>) = withContext(Dispatchers.IO) {
+        if (threadIds.isEmpty()) return@withContext
+        val now = System.currentTimeMillis()
+        dao.moveConversationsToTrash(threadIds, now)
+        dao.moveMessagesToTrashByThreads(threadIds, now)
+        threadIds.forEach { notificationHelper.cancelThreadNotification(it) }
+    }
+
+    suspend fun restoreConversationsFromTrash(threadIds: List<Long>) = withContext(Dispatchers.IO) {
+        if (threadIds.isEmpty()) return@withContext
+        dao.restoreConversationsFromTrash(threadIds)
+        dao.restoreMessagesByThreads(threadIds)
+        threadIds.forEach { dao.refreshConversationMetadata(it) }
+    }
+
+    suspend fun permanentlyDeleteConversations(threadIds: List<Long>) = withContext(Dispatchers.IO) {
         if (threadIds.isEmpty()) return@withContext
         threadIds.forEach {
             smsProvider.deleteThread(it)
@@ -460,6 +494,30 @@ class SmsRepository @Inject constructor(
         }
         dao.deleteMessagesByThreadIds(threadIds)
         dao.deleteConversationsByIds(threadIds)
+    }
+
+    suspend fun emptyTrash(): Int = withContext(Dispatchers.IO) {
+        val ids = dao.getAllTrashedThreadIds()
+        if (ids.isNotEmpty()) {
+            permanentlyDeleteConversations(ids)
+        }
+        ids.size
+    }
+
+    /** Permanently deletes conversations and messages that have been in Trash for >= 30 days. */
+    suspend fun purgeExpiredTrash(retentionDays: Long = 30L): Int = withContext(Dispatchers.IO) {
+        val cutoff = System.currentTimeMillis() - (retentionDays * 24L * 60L * 60L * 1000L)
+        val expiredThreads = dao.getExpiredTrashedThreadIds(cutoff)
+        if (expiredThreads.isNotEmpty()) {
+            permanentlyDeleteConversations(expiredThreads)
+        }
+        val expiredMessages = dao.getExpiredTrashedMessageIds(cutoff)
+        if (expiredMessages.isNotEmpty()) {
+            val msgs = dao.getMessagesByIds(expiredMessages)
+            msgs.mapNotNull { it.systemId }.forEach { smsProvider.deleteMessage(it) }
+            dao.deleteMessagesByIds(expiredMessages)
+        }
+        expiredThreads.size + expiredMessages.size
     }
 
     suspend fun deleteAllInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
@@ -613,7 +671,8 @@ private fun ConversationEntity.toDomain(): Conversation = Conversation(
     lastDirection = runCatching { MessageDirection.valueOf(lastDirection) }.getOrDefault(MessageDirection.INCOMING),
     lastOtpCode = lastOtpCode,
     messageCount = messageCount,
-    subscriptionId = subscriptionId
+    subscriptionId = subscriptionId,
+    deletedAt = deletedAt
 )
 
 private fun MessageEntity.toDomain(): SmsMessage = SmsMessage(
@@ -630,5 +689,6 @@ private fun MessageEntity.toDomain(): SmsMessage = SmsMessage(
     category = SmsCategory.fromId(category),
     otpCode = otpCode,
     subscriptionId = subscriptionId,
-    isMultipart = isMultipart
+    isMultipart = isMultipart,
+    deletedAt = deletedAt
 )

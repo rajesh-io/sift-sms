@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -68,12 +69,31 @@ class CollectionsViewModel @Inject constructor(
     val blocked: StateFlow<List<BlockedSender>> = repository.observeBlockedSenders()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val trashed: StateFlow<List<Conversation>> = repository.observeTrashedConversations()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    init {
+        viewModelScope.launch { repository.purgeExpiredTrash() }
+    }
+
     fun unstar(id: Long) {
         viewModelScope.launch { repository.toggleStar(id, false) }
     }
 
     fun restoreArchived(threadId: Long) {
         viewModelScope.launch { repository.setArchived(listOf(threadId), false) }
+    }
+
+    fun restoreFromTrash(threadId: Long) {
+        viewModelScope.launch { repository.restoreConversationsFromTrash(listOf(threadId)) }
+    }
+
+    fun permanentlyDelete(threadId: Long) {
+        viewModelScope.launch { repository.permanentlyDeleteConversations(listOf(threadId)) }
+    }
+
+    fun emptyTrash() {
+        viewModelScope.launch { repository.emptyTrash() }
     }
 
     fun markNotSpam(threadId: Long, address: String) {
@@ -326,5 +346,147 @@ fun BlockedSendersScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun TrashScreen(
+    onBack: () -> Unit,
+    viewModel: CollectionsViewModel = hiltViewModel()
+) {
+    val items by viewModel.trashed.collectAsStateWithLifecycle()
+    var confirmEmpty by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var pendingDeleteForever by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf<Conversation?>(null)
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            }
+            Text(
+                text = "Recently deleted",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f)
+            )
+            if (items.isNotEmpty()) {
+                TextButton(onClick = { confirmEmpty = true }) {
+                    Text(
+                        text = "Empty",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        }
+        HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
+
+        if (items.isEmpty()) {
+            EmptyStateView(
+                icon = Icons.Rounded.DeleteOutline,
+                title = "Trash is empty",
+                subtitle = "Deleted messages stay here for 30 days before being permanently removed."
+            )
+        } else {
+            Text(
+                text = "Messages are permanently deleted after 30 days.",
+                style = MaterialTheme.typography.bodySmall,
+                color = SiftTheme.colors.mutedText,
+                modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = 10.dp)
+            )
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                items(items, key = { it.threadId }) { conv ->
+                    val daysElapsed = ((System.currentTimeMillis() - (conv.deletedAt ?: System.currentTimeMillis())) /
+                        (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
+                    val daysLeft = (30L - daysElapsed).coerceAtLeast(1L)
+
+                    Column {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = SiftSpacing.md, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = conv.displayName,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = conv.snippet.replace('\n', ' '),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "$daysLeft day${if (daysLeft == 1L) "" else "s"} left",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            IconButton(onClick = { viewModel.restoreFromTrash(conv.threadId) }) {
+                                Icon(
+                                    Icons.Rounded.Unarchive,
+                                    contentDescription = "Restore",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            IconButton(onClick = { pendingDeleteForever = conv }) {
+                                Icon(
+                                    Icons.Rounded.DeleteOutline,
+                                    contentDescription = "Delete forever",
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            }
+                        }
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = SiftSpacing.md),
+                            thickness = 0.5.dp,
+                            color = SiftTheme.colors.hairline
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (confirmEmpty) {
+        com.sift.sms.ui.components.ConfirmActionDialog(
+            title = "Empty trash?",
+            message = "This will permanently delete all ${items.size} conversations from Trash and your device.",
+            confirmLabel = "Empty trash",
+            isDestructive = true,
+            onConfirm = {
+                confirmEmpty = false
+                viewModel.emptyTrash()
+            },
+            onDismiss = { confirmEmpty = false }
+        )
+    }
+
+    pendingDeleteForever?.let { target ->
+        com.sift.sms.ui.components.ConfirmActionDialog(
+            title = "Delete forever?",
+            message = "Permanently delete ${target.displayName}? This cannot be undone.",
+            confirmLabel = "Delete",
+            isDestructive = true,
+            onConfirm = {
+                pendingDeleteForever = null
+                viewModel.permanentlyDelete(target.threadId)
+            },
+            onDismiss = { pendingDeleteForever = null }
+        )
     }
 }

@@ -28,8 +28,13 @@ class SmsDeliverReceiver : BroadcastReceiver() {
         if (messages.isNullOrEmpty()) return
 
         val pendingResult = goAsync()
-        val subscriptionId = intent.getIntExtra("subscription", -1)
-            .let { if (it >= 0) it else intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1) }
+        var subscriptionId = intent.getIntExtra("subscription", -1)
+        if (subscriptionId < 0) {
+            subscriptionId = intent.getIntExtra("android.telephony.extra.SUBSCRIPTION_INDEX", -1)
+        }
+        if (subscriptionId < 0) {
+            subscriptionId = intent.getIntExtra("sub_id", -1)
+        }
 
         val grouped = LinkedHashMap<String, StringBuilder>()
         var latestTimestamp = System.currentTimeMillis()

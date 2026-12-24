@@ -23,10 +23,12 @@ class SmsSyncWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        if (!roleHelper.hasReadSmsPermission()) return Result.success()
         return runCatching {
-            val incremental = inputData.getBoolean(KEY_INCREMENTAL, true)
-            repository.syncMessages(incremental = incremental)
+            repository.purgeExpiredTrash()
+            if (roleHelper.hasReadSmsPermission()) {
+                val incremental = inputData.getBoolean(KEY_INCREMENTAL, true)
+                repository.syncMessages(incremental = incremental)
+            }
             Result.success()
         }.getOrElse { Result.retry() }
     }

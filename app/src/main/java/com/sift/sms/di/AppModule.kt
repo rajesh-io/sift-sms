@@ -25,6 +25,7 @@ object AppModule {
             SiftDatabase::class.java,
             SiftDatabase.DATABASE_NAME
         )
+            .addMigrations(SiftDatabase.MIGRATION_1_2)
             .fallbackToDestructiveMigration()
             .build()
 

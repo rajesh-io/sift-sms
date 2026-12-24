@@ -123,6 +123,7 @@ data class ConversationUiState(
     val messages: List<SmsMessage> = emptyList(),
     val selectedMessageIds: Set<Long> = emptySet(),
     val activeSims: List<SimInfo> = emptyList(),
+    val hasPhoneStatePermission: Boolean = true,
     val defaultSimId: Int = -1,
     val linkCopyWarningEnabled: Boolean = true,
     val isSending: Boolean = false
@@ -133,31 +134,50 @@ class ConversationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: SmsRepository,
     private val preferencesDataSource: PreferencesDataSource,
-    simHelper: SimHelper
+    private val simHelper: SimHelper
 ) : ViewModel() {
 
     val threadId: Long = savedStateHandle["threadId"] ?: -1L
     private val selectedMessageIds = MutableStateFlow<Set<Long>>(emptySet())
     private val isSending = MutableStateFlow(false)
-    private val sims = simHelper.getActiveSims()
+    private val activeSimsFlow = MutableStateFlow(simHelper.getActiveSims())
+    private val phonePermFlow = MutableStateFlow(simHelper.hasPhoneStatePermission())
 
     val uiState: StateFlow<ConversationUiState> = combine(
         repository.observeConversation(threadId),
         repository.observeMessages(threadId),
         selectedMessageIds,
         isSending,
-        preferencesDataSource.preferences
-    ) { conv, msgs, selected, sending, prefs ->
+        combine(activeSimsFlow, phonePermFlow, preferencesDataSource.preferences) { s, p, prefs ->
+            Triple(s, p, prefs)
+        }
+    ) { conv, msgs, selected, sending, (sims, hasPerm, prefs) ->
         ConversationUiState(
             conversation = conv,
             messages = msgs,
             selectedMessageIds = selected,
             activeSims = sims,
+            hasPhoneStatePermission = hasPerm,
             defaultSimId = prefs.defaultSimId,
             linkCopyWarningEnabled = prefs.linkCopyWarningEnabled,
             isSending = sending
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConversationUiState(activeSims = sims))
+    }.stateIn(
+        viewModelScope,
+        SharingStarted.WhileSubscribed(5_000),
+        ConversationUiState(
+            activeSims = simHelper.getActiveSims(),
+            hasPhoneStatePermission = simHelper.hasPhoneStatePermission()
+        )
+    )
+
+    fun refreshSims() {
+        phonePermFlow.value = simHelper.hasPhoneStatePermission()
+        activeSimsFlow.value = simHelper.getActiveSims()
+    }
+
+    fun resolveSimLabel(subscriptionId: Int, sims: List<SimInfo>): String? =
+        simHelper.resolveSimLabel(subscriptionId, sims)
 
     init {
         if (threadId > 0L) {
@@ -250,6 +270,16 @@ fun ConversationScreen(
     var confirmDeleteThread by remember { mutableStateOf(false) }
     var pendingCopyLink by remember { mutableStateOf<String?>(null) }
     var dontWarnAgain by remember { mutableStateOf(false) }
+
+    val phonePermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) {
+        viewModel.refreshSims()
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.refreshSims()
+    }
 
     val inSelectionMode = state.selectedMessageIds.isNotEmpty()
     val conversation = state.conversation
@@ -556,7 +586,33 @@ fun ConversationScreen(
                     .background(MaterialTheme.colorScheme.background)
                     .padding(horizontal = SiftSpacing.sm, vertical = 8.dp)
             ) {
-                if (state.activeSims.size > 1) {
+                if (!state.hasPhoneStatePermission) {
+                    Row(
+                        modifier = Modifier
+                            .padding(start = 6.dp, bottom = 6.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .border(1.dp, SiftTheme.colors.hairline, RoundedCornerShape(999.dp))
+                            .clickable {
+                                phonePermLauncher.launch(android.Manifest.permission.READ_PHONE_STATE)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            Icons.Rounded.SimCard,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "Tap to enable SIM 1 / SIM 2 info & switcher",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else if (state.activeSims.size > 1) {
                     Row(
                         modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -900,9 +956,9 @@ fun ConversationScreen(
 
     if (confirmDeleteSelected) {
         ConfirmActionDialog(
-            title = "Delete ${state.selectedMessageIds.size} message(s)?",
-            message = "This permanently removes the selected messages.",
-            confirmLabel = "Delete",
+            title = "Move ${state.selectedMessageIds.size} message(s) to Trash?",
+            message = "Deleted messages stay in Recently deleted for 30 days before permanent removal.",
+            confirmLabel = "Move to Trash",
             isDestructive = true,
             onConfirm = {
                 confirmDeleteSelected = false
@@ -914,9 +970,9 @@ fun ConversationScreen(
 
     if (confirmDeleteThread) {
         ConfirmActionDialog(
-            title = "Delete conversation?",
-            message = "All messages in this thread will be permanently deleted.",
-            confirmLabel = "Delete",
+            title = "Move conversation to Trash?",
+            message = "It will stay in Recently deleted for 30 days before permanent removal.",
+            confirmLabel = "Move to Trash",
             isDestructive = true,
             onConfirm = {
                 confirmDeleteThread = false

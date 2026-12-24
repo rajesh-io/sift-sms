@@ -199,6 +199,7 @@ fun InboxScreen(
     onNewMessage: () -> Unit,
     onOpenArchived: () -> Unit,
     onOpenStarred: () -> Unit,
+    onOpenTrash: () -> Unit,
     onOpenSpam: () -> Unit,
     onRequestDefaultSms: () -> Unit,
     snackbarHostState: SnackbarHostState,
@@ -318,6 +319,11 @@ fun InboxScreen(
                             text = { Text("Archived") },
                             leadingIcon = { Icon(Icons.Rounded.Archive, null) },
                             onClick = { showOverflow = false; onOpenArchived() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Recently deleted") },
+                            leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
+                            onClick = { showOverflow = false; onOpenTrash() }
                         )
                         DropdownMenuItem(
                             text = { Text("Spam & blocked") },

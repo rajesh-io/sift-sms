@@ -28,7 +28,7 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM conversations
-        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND deletedAt IS NULL
         ORDER BY lastTimestamp DESC
         """
     )
@@ -37,7 +37,7 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM conversations
-        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND deletedAt IS NULL
         ORDER BY lastTimestamp DESC
         """
     )
@@ -46,7 +46,7 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM conversations
-        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND category = :category
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND deletedAt IS NULL AND category = :category
         ORDER BY lastTimestamp DESC
         """
     )
@@ -55,7 +55,7 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM conversations
-        WHERE isArchived = 1
+        WHERE isArchived = 1 AND deletedAt IS NULL
         ORDER BY lastTimestamp DESC
         """
     )
@@ -64,11 +64,20 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM conversations
-        WHERE isSpam = 1 OR isBlocked = 1
+        WHERE (isSpam = 1 OR isBlocked = 1) AND deletedAt IS NULL
         ORDER BY lastTimestamp DESC
         """
     )
     fun observeSpamConversations(): Flow<List<ConversationEntity>>
+
+    @Query(
+        """
+        SELECT * FROM conversations
+        WHERE deletedAt IS NOT NULL
+        ORDER BY deletedAt DESC
+        """
+    )
+    fun observeTrashedConversations(): Flow<List<ConversationEntity>>
 
     @Query("SELECT * FROM conversations WHERE threadId = :threadId LIMIT 1")
     fun observeConversation(threadId: Long): Flow<ConversationEntity?>
@@ -85,7 +94,7 @@ interface SiftDao {
                COUNT(*) AS conversationCount,
                SUM(CASE WHEN unreadCount > 0 THEN 1 ELSE 0 END) AS unreadCount
         FROM conversations
-        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND deletedAt IS NULL
         GROUP BY category
         """
     )
@@ -95,7 +104,7 @@ interface SiftDao {
         """
         SELECT COALESCE(SUM(unreadCount), 0)
         FROM conversations
-        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND deletedAt IS NULL
         """
     )
     fun observeTotalUnreadCount(): Flow<Int>
@@ -124,26 +133,38 @@ interface SiftDao {
     @Query("UPDATE conversations SET unreadCount = 0 WHERE threadId IN (:threadIds)")
     suspend fun markConversationsRead(threadIds: List<Long>)
 
+    @Query("UPDATE conversations SET deletedAt = :deletedAt WHERE threadId IN (:threadIds)")
+    suspend fun moveConversationsToTrash(threadIds: List<Long>, deletedAt: Long)
+
+    @Query("UPDATE conversations SET deletedAt = NULL WHERE threadId IN (:threadIds)")
+    suspend fun restoreConversationsFromTrash(threadIds: List<Long>)
+
     @Query("DELETE FROM conversations WHERE threadId IN (:threadIds)")
     suspend fun deleteConversationsByIds(threadIds: List<Long>)
 
     @Query("SELECT threadId FROM conversations")
     suspend fun getAllThreadIds(): List<Long>
 
+    @Query("SELECT threadId FROM conversations WHERE deletedAt IS NOT NULL")
+    suspend fun getAllTrashedThreadIds(): List<Long>
+
+    @Query("SELECT threadId FROM conversations WHERE deletedAt IS NOT NULL AND deletedAt <= :cutoffTimestamp")
+    suspend fun getExpiredTrashedThreadIds(cutoffTimestamp: Long): List<Long>
+
     @Query(
         """
         SELECT threadId FROM conversations
-        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND category = :category
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND deletedAt IS NULL AND category = :category
         """
     )
     suspend fun getThreadIdsByCategory(category: String): List<Long>
 
     // ── Messages ──────────────────────────────────────────────
 
-    @Query("SELECT * FROM messages WHERE threadId = :threadId ORDER BY timestamp ASC, id ASC")
+    @Query("SELECT * FROM messages WHERE threadId = :threadId AND deletedAt IS NULL ORDER BY timestamp ASC, id ASC")
     fun observeMessagesForThread(threadId: Long): Flow<List<MessageEntity>>
 
-    @Query("SELECT * FROM messages WHERE threadId = :threadId ORDER BY timestamp DESC LIMIT 1")
+    @Query("SELECT * FROM messages WHERE threadId = :threadId AND deletedAt IS NULL ORDER BY timestamp DESC LIMIT 1")
     suspend fun getLatestMessageForThread(threadId: Long): MessageEntity?
 
     @Query("SELECT * FROM messages WHERE id = :id LIMIT 1")
@@ -152,16 +173,16 @@ interface SiftDao {
     @Query("SELECT * FROM messages WHERE systemId = :systemId LIMIT 1")
     suspend fun getMessageBySystemId(systemId: Long): MessageEntity?
 
-    @Query("SELECT * FROM messages WHERE isStarred = 1 ORDER BY timestamp DESC")
+    @Query("SELECT * FROM messages WHERE isStarred = 1 AND deletedAt IS NULL ORDER BY timestamp DESC")
     fun observeStarredMessages(): Flow<List<MessageEntity>>
 
-    @Query("SELECT COUNT(*) FROM messages WHERE threadId = :threadId AND isRead = 0 AND direction = 'INCOMING'")
+    @Query("SELECT COUNT(*) FROM messages WHERE threadId = :threadId AND isRead = 0 AND direction = 'INCOMING' AND deletedAt IS NULL")
     suspend fun countUnreadInThread(threadId: Long): Int
 
-    @Query("SELECT COUNT(*) FROM messages WHERE threadId = :threadId")
+    @Query("SELECT COUNT(*) FROM messages WHERE threadId = :threadId AND deletedAt IS NULL")
     suspend fun countMessagesInThread(threadId: Long): Int
 
-    @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE threadId = :threadId AND isStarred = 1)")
+    @Query("SELECT EXISTS(SELECT 1 FROM messages WHERE threadId = :threadId AND isStarred = 1 AND deletedAt IS NULL)")
     suspend fun hasStarredInThread(threadId: Long): Boolean
 
     @Query("SELECT MAX(timestamp) FROM messages WHERE systemId IS NOT NULL")
@@ -172,6 +193,9 @@ interface SiftDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMessages(messages: List<MessageEntity>): List<Long>
+
+    @Query("UPDATE messages SET subscriptionId = :subscriptionId WHERE systemId = :systemId AND subscriptionId < 0")
+    suspend fun backfillMessageSubscriptionId(systemId: Long, subscriptionId: Int)
 
     @Query("UPDATE messages SET status = :status WHERE id = :id")
     suspend fun updateMessageStatus(id: Long, status: String)
@@ -185,11 +209,26 @@ interface SiftDao {
     @Query("UPDATE messages SET isRead = 1 WHERE threadId IN (:threadIds) AND isRead = 0")
     suspend fun markMessagesReadInThreads(threadIds: List<Long>)
 
-    @Query("UPDATE messages SET isRead = 0 WHERE id = (SELECT id FROM messages WHERE threadId = :threadId ORDER BY timestamp DESC LIMIT 1)")
+    @Query("UPDATE messages SET isRead = 0 WHERE id = (SELECT id FROM messages WHERE threadId = :threadId AND deletedAt IS NULL ORDER BY timestamp DESC LIMIT 1)")
     suspend fun markLatestMessageUnread(threadId: Long)
 
     @Query("UPDATE messages SET category = :category WHERE threadId = :threadId")
     suspend fun updateMessagesCategoryForThread(threadId: Long, category: String)
+
+    @Query("UPDATE messages SET deletedAt = :deletedAt WHERE id IN (:messageIds)")
+    suspend fun moveMessagesToTrash(messageIds: List<Long>, deletedAt: Long)
+
+    @Query("UPDATE messages SET deletedAt = :deletedAt WHERE threadId IN (:threadIds) AND deletedAt IS NULL")
+    suspend fun moveMessagesToTrashByThreads(threadIds: List<Long>, deletedAt: Long)
+
+    @Query("UPDATE messages SET deletedAt = NULL WHERE id IN (:messageIds)")
+    suspend fun restoreMessagesFromTrash(messageIds: List<Long>)
+
+    @Query("UPDATE messages SET deletedAt = NULL WHERE threadId IN (:threadIds)")
+    suspend fun restoreMessagesByThreads(threadIds: List<Long>)
+
+    @Query("SELECT id FROM messages WHERE deletedAt IS NOT NULL AND deletedAt <= :cutoffTimestamp")
+    suspend fun getExpiredTrashedMessageIds(cutoffTimestamp: Long): List<Long>
 
     @Query("DELETE FROM messages WHERE id IN (:messageIds)")
     suspend fun deleteMessagesByIds(messageIds: List<Long>)
@@ -205,9 +244,11 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM conversations
-        WHERE displayName LIKE '%' || :query || '%'
-           OR address LIKE '%' || :query || '%'
-           OR snippet LIKE '%' || :query || '%'
+        WHERE deletedAt IS NULL AND (
+            displayName LIKE '%' || :query || '%'
+            OR address LIKE '%' || :query || '%'
+            OR snippet LIKE '%' || :query || '%'
+        )
         ORDER BY lastTimestamp DESC
         LIMIT 30
         """
@@ -217,9 +258,10 @@ interface SiftDao {
     @Query(
         """
         SELECT * FROM messages
-        WHERE body LIKE '%' || :query || '%'
-           OR address LIKE '%' || :query || '%'
-           AND timestamp >= :minTimestamp
+        WHERE deletedAt IS NULL AND (
+            body LIKE '%' || :query || '%'
+            OR address LIKE '%' || :query || '%'
+        ) AND timestamp >= :minTimestamp
         ORDER BY timestamp DESC
         LIMIT 100
         """
@@ -283,7 +325,8 @@ interface SiftDao {
                     hasStarred = starred,
                     lastDirection = latest.direction,
                     lastOtpCode = if (latest.direction == "INCOMING") latest.otpCode else null,
-                    category = if (existing.isCategoryPinned) existing.category else latest.category
+                    category = if (existing.isCategoryPinned) existing.category else latest.category,
+                    subscriptionId = if (latest.subscriptionId >= 0) latest.subscriptionId else existing.subscriptionId
                 )
             )
         }
