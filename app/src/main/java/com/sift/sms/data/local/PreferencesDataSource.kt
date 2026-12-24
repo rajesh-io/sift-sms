@@ -32,6 +32,7 @@ class PreferencesDataSource @Inject constructor(
         val PROMO_NOTIFICATIONS = booleanPreferencesKey("promo_notifications")
         val DEFAULT_SIM_ID = intPreferencesKey("default_sim_id")
         val BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
+        val LINK_COPY_WARNING = booleanPreferencesKey("link_copy_warning")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val LAST_SYNC_TIMESTAMP = longPreferencesKey("last_sync_timestamp")
     }
@@ -45,6 +46,7 @@ class PreferencesDataSource @Inject constructor(
             promoNotificationsEnabled = prefs[Keys.PROMO_NOTIFICATIONS] ?: false,
             defaultSimId = prefs[Keys.DEFAULT_SIM_ID] ?: -1,
             biometricLockEnabled = prefs[Keys.BIOMETRIC_LOCK] ?: false,
+            linkCopyWarningEnabled = prefs[Keys.LINK_COPY_WARNING] ?: true,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             lastSyncTimestamp = prefs[Keys.LAST_SYNC_TIMESTAMP] ?: 0L
         )
@@ -76,6 +78,10 @@ class PreferencesDataSource @Inject constructor(
 
     suspend fun setBiometricLockEnabled(enabled: Boolean) {
         context.siftDataStore.edit { it[Keys.BIOMETRIC_LOCK] = enabled }
+    }
+
+    suspend fun setLinkCopyWarningEnabled(enabled: Boolean) {
+        context.siftDataStore.edit { it[Keys.LINK_COPY_WARNING] = enabled }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {

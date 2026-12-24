@@ -181,6 +181,13 @@ class InboxViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteConversations(listOf(threadId)) }
     }
 
+    fun deleteAllPromotions(onDone: (Int) -> Unit = {}) {
+        viewModelScope.launch {
+            val count = repository.deleteAllInCategory(SmsCategory.PROMOTIONS)
+            onDone(count)
+        }
+    }
+
     fun loadSampleMessages() {
         viewModelScope.launch { repository.seedSampleMessagesIfEmpty() }
     }
@@ -203,6 +210,7 @@ fun InboxScreen(
     var showOverflow by remember { mutableStateOf(false) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
     var pendingDeleteSingle by remember { mutableStateOf<Conversation?>(null) }
+    var confirmDeletePromos by remember { mutableStateOf(false) }
 
     val inSelectionMode = state.selectedThreadIds.isNotEmpty()
 
@@ -374,6 +382,49 @@ fun InboxScreen(
             modifier = Modifier.padding(vertical = 8.dp)
         )
 
+        // Bulk delete bar when viewing Promotions
+        AnimatedVisibility(
+            visible = !inSelectionMode &&
+                state.selectedCategory == SmsCategory.PROMOTIONS &&
+                state.conversations.isNotEmpty(),
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SiftSpacing.md, vertical = 4.dp)
+                    .clickable { confirmDeletePromos = true },
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.error.copy(alpha = 0.08f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "${state.conversations.size} promotional conversation(s)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "Delete all",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(4.dp))
 
         when {
@@ -525,6 +576,24 @@ fun InboxScreen(
                 viewModel.deleteConversation(target.threadId)
             },
             onDismiss = { pendingDeleteSingle = null }
+        )
+    }
+
+    if (confirmDeletePromos) {
+        ConfirmActionDialog(
+            title = "Delete all promotional SMS?",
+            message = "This will permanently delete all ${state.conversations.size} promotional conversations and their messages.",
+            confirmLabel = "Delete all",
+            isDestructive = true,
+            onConfirm = {
+                confirmDeletePromos = false
+                viewModel.deleteAllPromotions { deleted ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Deleted $deleted promotional conversation(s)")
+                    }
+                }
+            },
+            onDismiss = { confirmDeletePromos = false }
         )
     }
 }

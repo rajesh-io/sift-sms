@@ -32,4 +32,13 @@ class DateFormattersTest {
         val yesterday = now - 24 * 60 * 60 * 1000L
         assertThat(DateFormatters.formatConversationTime(yesterday, now)).isEqualTo("Yesterday")
     }
+
+    @Test
+    fun `formatMessageTime uses 12-hour format with AM or PM`() {
+        val morning = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 24, 9, 5, 0) }.timeInMillis
+        val afternoon = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 24, 14, 30, 0) }.timeInMillis
+
+        assertThat(DateFormatters.formatMessageTime(morning)).isEqualTo("9:05 AM")
+        assertThat(DateFormatters.formatMessageTime(afternoon)).isEqualTo("2:30 PM")
+    }
 }

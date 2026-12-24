@@ -130,6 +130,14 @@ interface SiftDao {
     @Query("SELECT threadId FROM conversations")
     suspend fun getAllThreadIds(): List<Long>
 
+    @Query(
+        """
+        SELECT threadId FROM conversations
+        WHERE isArchived = 0 AND isSpam = 0 AND isBlocked = 0 AND category = :category
+        """
+    )
+    suspend fun getThreadIdsByCategory(category: String): List<Long>
+
     // ── Messages ──────────────────────────────────────────────
 
     @Query("SELECT * FROM messages WHERE threadId = :threadId ORDER BY timestamp ASC, id ASC")

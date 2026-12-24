@@ -110,6 +110,7 @@ data class AppPreferences(
     val promoNotificationsEnabled: Boolean = false,
     val defaultSimId: Int = -1,
     val biometricLockEnabled: Boolean = false,
+    val linkCopyWarningEnabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val lastSyncTimestamp: Long = 0L
 )

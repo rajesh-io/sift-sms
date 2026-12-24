@@ -14,11 +14,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Label
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.HorizontalDivider
@@ -155,7 +155,7 @@ fun ContactDetailsScreen(
 
         SettingsSectionHeader(title = "Organization")
         SettingsRow(
-            icon = Icons.Rounded.Label,
+            icon = Icons.AutoMirrored.Rounded.Label,
             title = "Category",
             subtitle = c.category.displayName,
             onClick = { showCategorySheet = true }

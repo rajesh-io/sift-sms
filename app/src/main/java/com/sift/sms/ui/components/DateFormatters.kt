@@ -15,7 +15,7 @@ object DateFormatters {
         val sameDay = calNow.get(Calendar.YEAR) == calMsg.get(Calendar.YEAR) &&
             calNow.get(Calendar.DAY_OF_YEAR) == calMsg.get(Calendar.DAY_OF_YEAR)
         if (sameDay) {
-            return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
+            return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestamp))
         }
 
         calNow.add(Calendar.DAY_OF_YEAR, -1)
@@ -41,7 +41,7 @@ object DateFormatters {
 
     fun formatMessageTime(timestamp: Long): String {
         if (timestamp <= 0L) return ""
-        return SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))
+        return SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestamp))
     }
 
     fun formatDateSeparator(timestamp: Long, now: Long = System.currentTimeMillis()): String {
@@ -78,5 +78,5 @@ object DateFormatters {
     }
 
     fun formatFullTimestamp(timestamp: Long): String =
-        SimpleDateFormat("d MMM yyyy, HH:mm:ss", Locale.getDefault()).format(Date(timestamp))
+        SimpleDateFormat("d MMM yyyy, h:mm:ss a", Locale.getDefault()).format(Date(timestamp))
 }

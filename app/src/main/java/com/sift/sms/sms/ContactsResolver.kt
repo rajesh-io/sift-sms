@@ -17,6 +17,12 @@ data class ContactInfo(
     val isKnownContact: Boolean = false
 )
 
+data class DeviceContact(
+    val name: String,
+    val phoneNumber: String,
+    val photoUri: String? = null
+)
+
 /**
  * Resolves phone numbers against Android's existing Contacts provider without duplicating it.
  * Degrades gracefully when READ_CONTACTS permission is denied.
@@ -27,6 +33,8 @@ class ContactsResolver @Inject constructor(
     private val roleHelper: SmsRoleHelper
 ) {
     private val cache = LruCache<String, ContactInfo>(512)
+
+    fun hasPermission(): Boolean = roleHelper.hasContactsPermission()
 
     fun resolve(address: String): ContactInfo {
         val clean = address.trim()
@@ -46,6 +54,76 @@ class ContactsResolver @Inject constructor(
         val result = queryPhoneLookup(clean) ?: ContactInfo(displayName = clean, isKnownContact = false)
         cache.put(clean, result)
         return result
+    }
+
+    /**
+     * Queries device contacts matching [query] by display name or phone number.
+     * Used in NewMessageScreen so users can pick a contact without typing a raw number.
+     */
+    fun searchContacts(query: String, limit: Int = 40): List<DeviceContact> {
+        if (!roleHelper.hasContactsPermission()) return emptyList()
+        val trimmed = query.trim()
+        val results = ArrayList<DeviceContact>()
+        val seenNumbers = HashSet<String>()
+
+        runCatching {
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
+            )
+            val selection = if (trimmed.isNotEmpty()) {
+                "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} LIKE ? OR ${ContactsContract.CommonDataKinds.Phone.NUMBER} LIKE ?"
+            } else null
+            val args = if (trimmed.isNotEmpty()) {
+                arrayOf("%$trimmed%", "%$trimmed%")
+            } else null
+            val sortOrder = "${ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME} ASC"
+
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                projection,
+                selection,
+                args,
+                sortOrder
+            )?.use { cursor ->
+                while (cursor.moveToNext() && results.size < limit) {
+                    val name = cursor.getString(0)?.trim().orEmpty()
+                    val rawNumber = cursor.getString(1)?.trim().orEmpty()
+                    val photoUri = cursor.getString(2)
+                    if (rawNumber.isEmpty()) continue
+                    val key = SenderNormalizer.normalizeForKey(rawNumber)
+                    if (!seenNumbers.add(key)) continue
+                    results.add(
+                        DeviceContact(
+                            name = name.ifEmpty { rawNumber },
+                            phoneNumber = rawNumber,
+                            photoUri = photoUri
+                        )
+                    )
+                }
+            }
+        }
+        return results
+    }
+
+    /** Resolves a phone number returned by Android's native ACTION_PICK contact picker. */
+    fun resolvePickedPhoneUri(uri: Uri): DeviceContact? {
+        return runCatching {
+            val projection = arrayOf(
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI
+            )
+            context.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val name = cursor.getString(0)?.trim().orEmpty()
+                    val number = cursor.getString(1)?.trim().orEmpty()
+                    val photo = cursor.getString(2)
+                    if (number.isNotEmpty()) DeviceContact(name.ifEmpty { number }, number, photo) else null
+                } else null
+            }
+        }.getOrNull()
     }
 
     fun clearCache() {

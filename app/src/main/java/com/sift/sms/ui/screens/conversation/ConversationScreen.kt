@@ -9,6 +9,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Check
@@ -38,7 +41,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Label
+import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MarkEmailUnread
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
@@ -46,7 +49,9 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -57,6 +62,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +80,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -81,7 +88,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.data.local.PreferencesDataSource
 import com.sift.sms.data.repository.SmsRepository
+import com.sift.sms.domain.classifier.SenderNormalizer
 import com.sift.sms.domain.model.Conversation
 import com.sift.sms.domain.model.MessageDirection
 import com.sift.sms.domain.model.MessageStatus
@@ -114,6 +123,8 @@ data class ConversationUiState(
     val messages: List<SmsMessage> = emptyList(),
     val selectedMessageIds: Set<Long> = emptySet(),
     val activeSims: List<SimInfo> = emptyList(),
+    val defaultSimId: Int = -1,
+    val linkCopyWarningEnabled: Boolean = true,
     val isSending: Boolean = false
 )
 
@@ -121,6 +132,7 @@ data class ConversationUiState(
 class ConversationViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: SmsRepository,
+    private val preferencesDataSource: PreferencesDataSource,
     simHelper: SimHelper
 ) : ViewModel() {
 
@@ -133,13 +145,16 @@ class ConversationViewModel @Inject constructor(
         repository.observeConversation(threadId),
         repository.observeMessages(threadId),
         selectedMessageIds,
-        isSending
-    ) { conv, msgs, selected, sending ->
+        isSending,
+        preferencesDataSource.preferences
+    ) { conv, msgs, selected, sending, prefs ->
         ConversationUiState(
             conversation = conv,
             messages = msgs,
             selectedMessageIds = selected,
             activeSims = sims,
+            defaultSimId = prefs.defaultSimId,
+            linkCopyWarningEnabled = prefs.linkCopyWarningEnabled,
             isSending = sending
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConversationUiState(activeSims = sims))
@@ -159,6 +174,10 @@ class ConversationViewModel @Inject constructor(
             isSending.value = false
             onResult(result.exceptionOrNull()?.localizedMessage)
         }
+    }
+
+    fun disableLinkCopyWarning() {
+        viewModelScope.launch { preferencesDataSource.setLinkCopyWarningEnabled(false) }
     }
 
     fun toggleMessageSelection(id: Long) {
@@ -201,6 +220,13 @@ class ConversationViewModel @Inject constructor(
     }
 }
 
+private fun simLabelForSubscription(subscriptionId: Int, sims: List<SimInfo>): String? {
+    if (subscriptionId < 0) return null
+    val match = sims.firstOrNull { it.subscriptionId == subscriptionId }
+    return match?.let { "SIM ${it.slotIndex + 1}" }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConversationScreen(
     onBack: () -> Unit,
@@ -216,14 +242,32 @@ fun ConversationScreen(
 
     var draftText by remember { mutableStateOf("") }
     var selectedSimIndex by remember { mutableIntStateOf(0) }
+    var simInitialized by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
     var inspectMessage by remember { mutableStateOf<SmsMessage?>(null) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
     var confirmDeleteThread by remember { mutableStateOf(false) }
+    var pendingCopyLink by remember { mutableStateOf<String?>(null) }
+    var dontWarnAgain by remember { mutableStateOf(false) }
 
     val inSelectionMode = state.selectedMessageIds.isNotEmpty()
     val conversation = state.conversation
+    val canReply = conversation?.let { SenderNormalizer.canReplyToSender(it.address) } ?: true
+
+    // Initialize SIM selector from default SIM preference or last message's SIM
+    LaunchedEffect(state.activeSims, state.defaultSimId, state.conversation?.subscriptionId) {
+        if (!simInitialized && state.activeSims.isNotEmpty()) {
+            val preferredSubId = when {
+                state.defaultSimId >= 0 -> state.defaultSimId
+                (state.conversation?.subscriptionId ?: -1) >= 0 -> state.conversation!!.subscriptionId
+                else -> -1
+            }
+            val idx = state.activeSims.indexOfFirst { it.subscriptionId == preferredSubId }
+            if (idx >= 0) selectedSimIndex = idx
+            simInitialized = true
+        }
+    }
 
     // Scroll to bottom when new messages arrive
     LaunchedEffect(state.messages.size) {
@@ -232,10 +276,21 @@ fun ConversationScreen(
         }
     }
 
+    fun requestCopyLink(url: String) {
+        if (state.linkCopyWarningEnabled) {
+            dontWarnAgain = false
+            pendingCopyLink = url
+        } else {
+            clipboard.setText(AnnotatedString(url))
+            scope.launch { snackbarHostState.showSnackbar("Link copied") }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .navigationBarsPadding()
             .imePadding()
     ) {
         // Header or selection bar
@@ -347,7 +402,7 @@ fun ConversationScreen(
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
                             text = { Text("Change category") },
-                            leadingIcon = { Icon(Icons.Rounded.Label, null) },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Label, null) },
                             onClick = { showMenu = false; showCategorySheet = true }
                         )
                         DropdownMenuItem(
@@ -444,6 +499,8 @@ fun ConversationScreen(
                 val prev = state.messages.getOrNull(index - 1)
                 val showDate = prev == null || !DateFormatters.isSameDay(prev.timestamp, message.timestamp)
                 val isSelected = message.id in state.selectedMessageIds
+                val simLabel = simLabelForSubscription(message.subscriptionId, state.activeSims)
+                val links = remember(message.body) { SenderNormalizer.extractLinks(message.body) }
 
                 if (showDate) {
                     DateSeparator(label = DateFormatters.formatDateSeparator(message.timestamp))
@@ -451,7 +508,10 @@ fun ConversationScreen(
 
                 MessageBubble(
                     message = message,
+                    simLabel = simLabel,
+                    links = links,
                     isSelected = isSelected,
+                    onCopyLink = { url -> requestCopyLink(url) },
                     onClick = {
                         if (inSelectionMode) {
                             viewModel.toggleMessageSelection(message.id)
@@ -464,115 +524,231 @@ fun ConversationScreen(
             }
         }
 
-        // Message composer
+        // Composer OR Google Messages-style "can't reply" banner
         HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.background)
-                .navigationBarsPadding()
-                .padding(horizontal = SiftSpacing.sm, vertical = 10.dp)
-        ) {
-            if (state.activeSims.size > 1) {
-                Row(
-                    modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    state.activeSims.forEachIndexed { idx, sim ->
-                        val active = selectedSimIndex == idx
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(
-                                    if (active) MaterialTheme.colorScheme.onSurface
-                                    else MaterialTheme.colorScheme.surfaceContainerLow
+        if (!canReply && conversation != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(horizontal = SiftSpacing.md, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = SiftTheme.colors.mutedText,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "You can't reply to this sender. Messages from ${conversation.address} are sent from an automated number.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = SiftSpacing.sm, vertical = 8.dp)
+            ) {
+                if (state.activeSims.size > 1) {
+                    Row(
+                        modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Send via",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SiftTheme.colors.mutedText
+                        )
+                        state.activeSims.forEachIndexed { idx, sim ->
+                            val active = selectedSimIndex == idx
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        if (active) MaterialTheme.colorScheme.onSurface
+                                        else MaterialTheme.colorScheme.surfaceContainerLow
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (active) Color.Transparent else SiftTheme.colors.hairline,
+                                        shape = RoundedCornerShape(999.dp)
+                                    )
+                                    .clickable { selectedSimIndex = idx }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.SimCard,
+                                    contentDescription = null,
+                                    tint = if (active) MaterialTheme.colorScheme.background
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(12.dp)
                                 )
-                                .clickable { selectedSimIndex = idx }
-                                .padding(horizontal = 10.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                Icons.Rounded.SimCard,
-                                contentDescription = null,
-                                tint = if (active) MaterialTheme.colorScheme.background
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = sim.displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (active) MaterialTheme.colorScheme.background
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                Text(
+                                    text = "SIM ${sim.slotIndex + 1}" +
+                                        if (sim.carrierName.isNotBlank()) " · ${sim.carrierName}" else "",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (active) MaterialTheme.colorScheme.background
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .border(1.dp, SiftTheme.colors.hairline, RoundedCornerShape(24.dp))
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    if (draftText.isEmpty()) {
-                        Text(
-                            text = "Text message",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = SiftTheme.colors.mutedText
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .border(1.dp, SiftTheme.colors.hairline, RoundedCornerShape(24.dp))
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        if (draftText.isEmpty()) {
+                            Text(
+                                text = "Text message",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = SiftTheme.colors.mutedText
+                            )
+                        }
+                        BasicTextField(
+                            value = draftText,
+                            onValueChange = { draftText = it },
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            maxLines = 4,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    BasicTextField(
-                        value = draftText,
-                        onValueChange = { draftText = it },
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            color = MaterialTheme.colorScheme.onSurface
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        maxLines = 5,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
 
-                Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
 
-                val canSend = draftText.isNotBlank() && !state.isSending
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (canSend) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainer
-                        )
-                        .clickable(enabled = canSend) {
-                            val toSend = draftText.trim()
-                            draftText = ""
-                            val subId = state.activeSims.getOrNull(selectedSimIndex)?.subscriptionId ?: -1
-                            viewModel.send(toSend, subId) { error ->
-                                if (error != null) {
-                                    scope.launch { snackbarHostState.showSnackbar(error) }
+                    val canSend = draftText.isNotBlank() && !state.isSending
+                    Box(
+                        modifier = Modifier
+                            .size(46.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (canSend) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainer
+                            )
+                            .clickable(enabled = canSend) {
+                                val toSend = draftText.trim()
+                                draftText = ""
+                                val subId = state.activeSims.getOrNull(selectedSimIndex)?.subscriptionId ?: -1
+                                viewModel.send(toSend, subId) { error ->
+                                    if (error != null) {
+                                        scope.launch { snackbarHostState.showSnackbar(error) }
+                                    }
                                 }
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "Send SMS",
-                        tint = if (canSend) Color.White else SiftTheme.colors.mutedText,
-                        modifier = Modifier.size(20.dp)
-                    )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                            contentDescription = "Send SMS",
+                            tint = if (canSend) Color.White else SiftTheme.colors.mutedText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
+    }
+
+    // Link copy security warning dialog
+    pendingCopyLink?.let { url ->
+        AlertDialog(
+            onDismissRequest = { pendingCopyLink = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.WarningAmber,
+                    contentDescription = null,
+                    tint = SiftTheme.colors.warning
+                )
+            },
+            title = {
+                Text("Copy link from SMS?", style = MaterialTheme.typography.titleLarge)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Links in SMS messages can sometimes lead to phishing or unsafe sites. Make sure you trust the sender before opening this link.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = url,
+                            style = SenderIdTextStyle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { dontWarnAgain = !dontWarnAgain }
+                    ) {
+                        Checkbox(
+                            checked = dontWarnAgain,
+                            onCheckedChange = { dontWarnAgain = it }
+                        )
+                        Text(
+                            text = "Don't show this warning again",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (dontWarnAgain) {
+                        viewModel.disableLinkCopyWarning()
+                    }
+                    clipboard.setText(AnnotatedString(url))
+                    pendingCopyLink = null
+                    scope.launch { snackbarHostState.showSnackbar("Link copied") }
+                }) {
+                    Text(
+                        text = "Copy link",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingCopyLink = null }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
     }
 
     // Category reassignment bottom sheet
@@ -627,6 +803,9 @@ fun ConversationScreen(
 
     // Message details bottom sheet
     inspectMessage?.let { msg ->
+        val simLabel = simLabelForSubscription(msg.subscriptionId, state.activeSims)
+        val links = remember(msg.body) { SenderNormalizer.extractLinks(msg.body) }
+
         ModalBottomSheet(onDismissRequest = { inspectMessage = null }) {
             Column(
                 modifier = Modifier
@@ -636,11 +815,36 @@ fun ConversationScreen(
             ) {
                 Text("Message details", style = MaterialTheme.typography.titleLarge)
                 DetailLine("From", msg.address, mono = true)
-                DetailLine("Sent", DateFormatters.formatFullTimestamp(msg.timestamp))
+                DetailLine("Time", DateFormatters.formatFullTimestamp(msg.timestamp))
                 DetailLine("Category", msg.category.displayName)
                 DetailLine("Status", msg.status.name.lowercase().replaceFirstChar { it.uppercase() })
+                if (simLabel != null) {
+                    DetailLine(
+                        if (msg.direction == MessageDirection.INCOMING) "Received on" else "Sent via",
+                        simLabel
+                    )
+                }
                 if (!msg.otpCode.isNullOrBlank()) {
                     DetailLine("Detected OTP", msg.otpCode, mono = true)
+                }
+                if (links.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Links",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        links.forEach { link ->
+                            LinkCopyChip(
+                                url = link,
+                                onClick = {
+                                    inspectMessage = null
+                                    requestCopyLink(link)
+                                }
+                            )
+                        }
+                    }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -744,10 +948,14 @@ private fun DateSeparator(label: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MessageBubble(
     message: SmsMessage,
+    simLabel: String?,
+    links: List<String>,
     isSelected: Boolean,
+    onCopyLink: (String) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -788,6 +996,20 @@ private fun MessageBubble(
                 color = textColor
             )
         }
+
+        if (links.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.widthIn(max = 300.dp)
+            ) {
+                links.take(3).forEach { url ->
+                    LinkCopyChip(url = url, onClick = { onCopyLink(url) })
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(2.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -807,6 +1029,13 @@ private fun MessageBubble(
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 color = SiftTheme.colors.mutedText
             )
+            if (simLabel != null) {
+                Text(
+                    text = "· $simLabel",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
+                    color = SiftTheme.colors.mutedText
+                )
+            }
             if (isOutgoing) {
                 val (icon, tint) = when (message.status) {
                     MessageStatus.SENDING -> Icons.Rounded.Schedule to SiftTheme.colors.mutedText
@@ -822,6 +1051,47 @@ private fun MessageBubble(
                     modifier = Modifier.size(13.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun LinkCopyChip(
+    url: String,
+    onClick: () -> Unit
+) {
+    val label = remember(url) {
+        val stripped = url
+            .removePrefix("https://")
+            .removePrefix("http://")
+            .removePrefix("www.")
+        if (stripped.length > 26) stripped.take(24) + "…" else stripped
+    }
+    Surface(
+        modifier = Modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(999.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow
+    ) {
+        Row(
+            modifier = Modifier
+                .border(0.8.dp, SiftTheme.colors.hairline, RoundedCornerShape(999.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Link,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = "Copy $label",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

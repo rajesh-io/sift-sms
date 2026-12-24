@@ -32,4 +32,20 @@ class SenderNormalizerTest {
         assertThat(SenderNormalizer.isAlphanumericSender("AMZPAY")).isTrue()
         assertThat(SenderNormalizer.isAlphanumericSender("+919876543210")).isFalse()
     }
+
+    @Test
+    fun `canReplyToSender disables automated headers and short codes`() {
+        assertThat(SenderNormalizer.canReplyToSender("VM-HDFCBK")).isFalse()
+        assertThat(SenderNormalizer.canReplyToSender("BP-MYNTRA-P")).isFalse()
+        assertThat(SenderNormalizer.canReplyToSender("56161")).isFalse()
+        assertThat(SenderNormalizer.canReplyToSender("+919876543210")).isTrue()
+        assertThat(SenderNormalizer.canReplyToSender("9876543210")).isTrue()
+    }
+
+    @Test
+    fun `extractLinks parses unique URLs and trims trailing punctuation`() {
+        val text = "Track order at https://amzn.in/d/abc123. Or visit www.example.com/help, thanks!"
+        val links = SenderNormalizer.extractLinks(text)
+        assertThat(links).containsExactly("https://amzn.in/d/abc123", "www.example.com/help").inOrder()
+    }
 }

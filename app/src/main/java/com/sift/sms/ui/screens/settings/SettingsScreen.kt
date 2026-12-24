@@ -111,6 +111,10 @@ class SettingsViewModel @Inject constructor(
         prefsDataSource.setBiometricLockEnabled(enabled)
     }
 
+    fun setLinkCopyWarning(enabled: Boolean) = viewModelScope.launch {
+        prefsDataSource.setLinkCopyWarningEnabled(enabled)
+    }
+
     fun syncNow(onDone: (Int) -> Unit) = viewModelScope.launch {
         val count = repository.syncMessages(incremental = false)
         onDone(count)
@@ -262,6 +266,17 @@ fun SettingsScreen(
                     Switch(
                         checked = prefs.biometricLockEnabled,
                         onCheckedChange = viewModel::setBiometricLock
+                    )
+                }
+            )
+            SettingsRow(
+                icon = Icons.Rounded.PrivacyTip,
+                title = "Warn before copying links",
+                subtitle = "Show a safety prompt when copying URLs from SMS",
+                trailing = {
+                    Switch(
+                        checked = prefs.linkCopyWarningEnabled,
+                        onCheckedChange = viewModel::setLinkCopyWarning
                     )
                 }
             )

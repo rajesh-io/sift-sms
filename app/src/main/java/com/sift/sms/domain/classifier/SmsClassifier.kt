@@ -57,6 +57,32 @@ object SenderNormalizer {
 
     fun normalizePhoneNumber(raw: String): String =
         raw.trim().replace(nonDigitRegex, "")
+
+    /**
+     * Returns false for alphanumeric DLT/service sender IDs (e.g. VM-HDFCBK, AX-AMZNIN)
+     * and very short automated codes that do not accept SMS replies.
+     */
+    fun canReplyToSender(sender: String): Boolean {
+        val trimmed = sender.trim()
+        if (trimmed.isEmpty()) return false
+        if (isAlphanumericSender(trimmed)) return false
+        val digits = trimmed.replace(Regex("[^0-9]"), "")
+        // Standard replyable phone numbers have at least 7 digits; 1-6 digit codes are typically one-way.
+        return digits.length >= 7
+    }
+
+    private val urlRegex = Regex(
+        """\b((?:https?://|www\.)[^\s<>"{}|\\^`\[\]]+)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    /** Extracts unique clickable/copyable URLs from an SMS body. */
+    fun extractLinks(body: String): List<String> =
+        urlRegex.findAll(body)
+            .map { it.value.trimEnd('.', ',', ';', ':', ')', ']', '>', '!', '?') }
+            .filter { it.length > 4 }
+            .distinct()
+            .toList()
 }
 
 /**

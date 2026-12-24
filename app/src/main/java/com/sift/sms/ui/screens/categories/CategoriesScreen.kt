@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,6 +42,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.CategorySummary
 import com.sift.sms.domain.model.Conversation
@@ -196,12 +198,18 @@ fun CategoriesScreen(
 @HiltViewModel
 class CategoryInboxViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    repository: SmsRepository
+    private val repository: SmsRepository
 ) : ViewModel() {
     val category: SmsCategory = SmsCategory.fromId(savedStateHandle["categoryId"])
     val conversations: StateFlow<List<Conversation>> = repository
         .observeConversationsByCategory(category)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    fun deleteAllInCategory() {
+        viewModelScope.launch {
+            repository.deleteAllInCategory(category)
+        }
+    }
 }
 
 @Composable
@@ -211,6 +219,7 @@ fun CategoryInboxScreen(
     viewModel: CategoryInboxViewModel = hiltViewModel()
 ) {
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
+    var confirmDeleteAll by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -230,8 +239,18 @@ fun CategoryInboxScreen(
             Text(
                 text = viewModel.category.displayName,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
             )
+            if (viewModel.category == SmsCategory.PROMOTIONS && conversations.isNotEmpty()) {
+                androidx.compose.material3.TextButton(onClick = { confirmDeleteAll = true }) {
+                    Text(
+                        text = "Delete all",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
         }
         HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
 
@@ -259,5 +278,19 @@ fun CategoryInboxScreen(
                 }
             }
         }
+    }
+
+    if (confirmDeleteAll) {
+        com.sift.sms.ui.components.ConfirmActionDialog(
+            title = "Delete all promotional SMS?",
+            message = "This will permanently delete all ${conversations.size} promotional conversations and their messages.",
+            confirmLabel = "Delete all",
+            isDestructive = true,
+            onConfirm = {
+                confirmDeleteAll = false
+                viewModel.deleteAllInCategory()
+            },
+            onDismiss = { confirmDeleteAll = false }
+        )
     }
 }

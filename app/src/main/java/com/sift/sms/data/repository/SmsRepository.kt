@@ -462,6 +462,14 @@ class SmsRepository @Inject constructor(
         dao.deleteConversationsByIds(threadIds)
     }
 
+    suspend fun deleteAllInCategory(category: SmsCategory): Int = withContext(Dispatchers.IO) {
+        val ids = dao.getThreadIdsByCategory(category.id)
+        if (ids.isNotEmpty()) {
+            deleteConversations(ids)
+        }
+        ids.size
+    }
+
     suspend fun blockSender(address: String, displayName: String? = null, reason: String? = null) =
         withContext(Dispatchers.IO) {
             dao.insertBlockedSender(
