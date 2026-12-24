@@ -28,34 +28,38 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Ensure Android SDK 35 & Build Tools 35.0.0
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
       - name: Run unit & database tests
         run: gradle testDebugUnitTest --no-daemon
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build Debug & Release APKs
+        run: gradle assembleDebug assembleRelease --no-daemon
 
-      - name: Rename APK for release
+      - name: Prepare release artifacts
         run: |
           VERSION="${GITHUB_REF_NAME:-dev}"
           cp app/build/outputs/apk/debug/app-debug.apk "sift-sms-${VERSION}-debug.apk"
-          sha256sum "sift-sms-${VERSION}-debug.apk" > "sift-sms-${VERSION}-debug.apk.sha256"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "sift-sms-${VERSION}-release-unsigned.apk"
+          sha256sum "sift-sms-${VERSION}-debug.apk" "sift-sms-${VERSION}-release-unsigned.apk" > "sift-sms-${VERSION}-checksums.sha256"
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: sift-sms-apk
+          name: sift-sms-apks
           path: |
-            sift-sms-*-debug.apk
-            sift-sms-*-debug.apk.sha256
+            sift-sms-*.apk
+            sift-sms-*.sha256
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            sift-sms-*-debug.apk
-            sift-sms-*-debug.apk.sha256
+            sift-sms-*.apk
+            sift-sms-*.sha256
           generate_release_notes: true
