@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist stylized speech bubble + sift dot motif -->
+    <path
+        android:fillColor="#F8F8F6"
+        android:pathData="M34,34h40c4.42,0 8,3.58 8,8v20c0,4.42 -3.58,8 -8,8H46l-10,10v-10h-2c-4.42,0 -8,-3.58 -8,-8V42c0,-4.42 3.58,-8 8,-8z" />
+    <!-- Signal Vermilion sift lines/dots -->
+    <path
+        android:fillColor="#141413"
+        android:pathData="M38,47h24v3.5H38z" />
+    <path
+        android:fillColor="#141413"
+        android:pathData="M38,55h14v3.5H38z" />
+    <path
+        android:fillColor="#D94126"
+        android:pathData="M67,56.75m-4.25,0a4.25,4.25 0,1 1,8.5 0a4.25,4.25 0,1 1,-8.5 0" />
+</vector>

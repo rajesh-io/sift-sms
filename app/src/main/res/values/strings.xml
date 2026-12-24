@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sift</string>
+    <string name="app_tagline">Calm, private SMS organizer</string>
+    <string name="notification_channel_personal">Personal messages</string>
+    <string name="notification_channel_personal_desc">Messages from friends, family, and contacts</string>
+    <string name="notification_channel_otp">OTP &amp; verification codes</string>
+    <string name="notification_channel_otp_desc">One-time passwords and login verification codes</string>
+    <string name="notification_channel_transactions">Transactions &amp; alerts</string>
+    <string name="notification_channel_transactions_desc">Bank debits, credits, bills, and delivery updates</string>
+    <string name="notification_channel_promotions">Promotions</string>
+    <string name="notification_channel_promotions_desc">Offers, discounts, and marketing messages</string>
+    <string name="notification_channel_other">Other messages</string>
+    <string name="notification_channel_other_desc">Uncategorized and service messages</string>
+</resources>
