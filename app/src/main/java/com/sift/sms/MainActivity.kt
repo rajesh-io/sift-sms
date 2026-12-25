@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
@@ -118,8 +119,11 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            var isImporting by remember { mutableStateOf(false) }
+
             SiftSmsTheme(
                 themeMode = prefs?.themeMode ?: AppPreferences().themeMode,
+                colorPalette = prefs?.colorPalette ?: AppPreferences().colorPalette,
                 useDynamicColor = prefs?.useDynamicColor ?: false
             ) {
                 when {
@@ -134,6 +138,9 @@ class MainActivity : FragmentActivity() {
                     prefs.biometricLockEnabled && !isUnlocked -> {
                         BiometricLockScreen(onUnlock = { promptBiometric { isUnlocked = true } })
                     }
+                    isImporting -> {
+                        ImportingMessagesScreen()
+                    }
                     !prefs.onboardingCompleted -> {
                         OnboardingScreen(
                             isDefaultSmsApp = isDefaultSmsApp,
@@ -145,13 +152,18 @@ class MainActivity : FragmentActivity() {
                                 permissionsLauncher.launch(roleHelper.requiredRuntimePermissions())
                             },
                             onFinish = { loadSamples ->
+                                isImporting = true
                                 scope.launch {
-                                    if (loadSamples) {
-                                        repository.seedSampleMessagesIfEmpty()
-                                    } else if (roleHelper.hasReadSmsPermission()) {
-                                        repository.syncMessages(incremental = false)
+                                    try {
+                                        if (loadSamples) {
+                                            repository.seedSampleMessagesIfEmpty()
+                                        } else if (roleHelper.hasReadSmsPermission()) {
+                                            repository.syncMessages(incremental = false)
+                                        }
+                                        preferencesDataSource.setOnboardingCompleted(true)
+                                    } finally {
+                                        isImporting = false
                                     }
-                                    preferencesDataSource.setOnboardingCompleted(true)
                                 }
                             }
                         )
@@ -250,5 +262,36 @@ private fun BiometricLockScreen(onUnlock: () -> Unit) {
         ) {
             Text("Unlock")
         }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun ImportingMessagesScreen() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        androidx.compose.material3.CircularProgressIndicator(
+            color = MaterialTheme.colorScheme.primary,
+            strokeWidth = 3.dp,
+            modifier = Modifier.size(36.dp)
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Text(
+            text = "Setting up your inbox",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Importing and sorting your messages locally.\nThis may take a moment for large inboxes—please stay on this screen.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 32.dp)
+        )
     }
 }

@@ -52,6 +52,7 @@ import com.sift.sms.ui.screens.collections.BlockedSendersScreen
 import com.sift.sms.ui.screens.collections.SpamScreen
 import com.sift.sms.ui.screens.collections.StarredMessagesScreen
 import com.sift.sms.ui.screens.collections.TrashScreen
+import com.sift.sms.ui.screens.travel.TravelRemindersScreen
 import com.sift.sms.ui.screens.conversation.ContactDetailsScreen
 import com.sift.sms.ui.screens.conversation.ConversationScreen
 import com.sift.sms.ui.screens.conversation.NewMessageScreen
@@ -78,6 +79,7 @@ sealed class SiftRoute(val route: String) {
         fun create(threadId: Long) = "details/$threadId"
     }
     data object Starred : SiftRoute("starred")
+    data object Travel : SiftRoute("travel")
     data object Archived : SiftRoute("archived")
     data object Trash : SiftRoute("trash")
     data object Spam : SiftRoute("spam")
@@ -205,6 +207,7 @@ fun SiftNavHost(
             composable(SiftRoute.Categories.route) {
                 CategoriesScreen(
                     onOpenCategory = { cat -> navController.navigate(SiftRoute.CategoryInbox.create(cat.id)) },
+                    onOpenTravel = { navController.navigate(SiftRoute.Travel.route) },
                     onOpenStarred = { navController.navigate(SiftRoute.Starred.route) },
                     onOpenArchived = { navController.navigate(SiftRoute.Archived.route) },
                     onOpenTrash = { navController.navigate(SiftRoute.Trash.route) },
@@ -284,6 +287,13 @@ fun SiftNavHost(
 
             composable(SiftRoute.Starred.route) {
                 StarredMessagesScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenConversation = { id -> navController.navigate(SiftRoute.Conversation.create(id)) }
+                )
+            }
+
+            composable(SiftRoute.Travel.route) {
+                TravelRemindersScreen(
                     onBack = { navController.popBackStack() },
                     onOpenConversation = { id -> navController.navigate(SiftRoute.Conversation.create(id)) }
                 )

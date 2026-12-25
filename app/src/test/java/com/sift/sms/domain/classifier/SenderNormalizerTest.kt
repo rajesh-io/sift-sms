@@ -48,4 +48,16 @@ class SenderNormalizerTest {
         val links = SenderNormalizer.extractLinks(text)
         assertThat(links).containsExactly("https://amzn.in/d/abc123", "www.example.com/help").inOrder()
     }
+
+    @Test
+    fun `extractLinks returns all four unique links and drops duplicates`() {
+        val text = "1) https://one.com 2) https://two.com 3) https://three.com 4) https://four.com dup: https://one.com"
+        val links = SenderNormalizer.extractLinks(text)
+        assertThat(links).containsExactly(
+            "https://one.com",
+            "https://two.com",
+            "https://three.com",
+            "https://four.com"
+        ).inOrder()
+    }
 }

@@ -26,6 +26,7 @@ class PreferencesDataSource @Inject constructor(
 ) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_PALETTE = stringPreferencesKey("color_palette")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
         val NOTIFICATION_PRIVACY = stringPreferencesKey("notification_privacy")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
@@ -40,6 +41,7 @@ class PreferencesDataSource @Inject constructor(
     val preferences: Flow<AppPreferences> = context.siftDataStore.data.map { prefs ->
         AppPreferences(
             themeMode = ThemeMode.fromId(prefs[Keys.THEME_MODE]),
+            colorPalette = com.sift.sms.domain.model.ColorPaletteTheme.fromId(prefs[Keys.COLOR_PALETTE]),
             useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
             notificationPrivacy = NotificationPrivacy.fromId(prefs[Keys.NOTIFICATION_PRIVACY]),
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
@@ -54,6 +56,10 @@ class PreferencesDataSource @Inject constructor(
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.siftDataStore.edit { it[Keys.THEME_MODE] = mode.id }
+    }
+
+    suspend fun setColorPalette(palette: com.sift.sms.domain.model.ColorPaletteTheme) {
+        context.siftDataStore.edit { it[Keys.COLOR_PALETTE] = palette.id }
     }
 
     suspend fun setUseDynamicColor(enabled: Boolean) {

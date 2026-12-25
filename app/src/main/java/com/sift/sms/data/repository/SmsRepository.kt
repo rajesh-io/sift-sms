@@ -625,6 +625,71 @@ class SmsRepository @Inject constructor(
         dao.clearSearchHistory()
     }
 
+    // ── Travel scanning ───────────────────────────────────────
+
+    fun observeAllActiveMessages(): Flow<List<SmsMessage>> =
+        dao.observeAllActiveMessages().map { list -> list.map { it.toDomain() } }
+
+    // ── Versioned Backup & Restore ────────────────────────────
+
+    suspend fun exportBackupJson(appVersion: String): Pair<String, com.sift.sms.data.backup.BackupStats> =
+        withContext(Dispatchers.IO) {
+            val conversations = dao.getAllConversations()
+            val messages = dao.getAllMessages()
+            val blocked = dao.getAllBlockedSenders()
+            val overrides = dao.getAllCategoryOverrides()
+            val json = com.sift.sms.data.backup.BackupCodec.encode(
+                com.sift.sms.data.backup.BackupPayload(
+                    schemaVersion = com.sift.sms.data.backup.BackupCodec.CURRENT_SCHEMA_VERSION,
+                    appVersion = appVersion,
+                    exportedAt = System.currentTimeMillis(),
+                    conversations = conversations,
+                    messages = messages,
+                    blockedSenders = blocked,
+                    categoryOverrides = overrides
+                )
+            )
+            json to com.sift.sms.data.backup.BackupStats(
+                conversationsCount = conversations.size,
+                messagesCount = messages.size,
+                blockedCount = blocked.size
+            )
+        }
+
+    suspend fun importBackupJson(json: String): com.sift.sms.data.backup.BackupStats =
+        withContext(Dispatchers.IO) {
+            val payload = com.sift.sms.data.backup.BackupCodec.decode(json)
+
+            // Restore blocked senders and category overrides first
+            payload.blockedSenders.forEach { dao.insertBlockedSender(it) }
+            payload.categoryOverrides.forEach { dao.upsertCategoryOverride(it) }
+
+            // Restore conversations (without wiping newer local ones)
+            if (payload.conversations.isNotEmpty()) {
+                dao.upsertConversations(payload.conversations)
+            }
+
+            // Deduplicate messages using both systemId and content signature
+            val existingSignatures = dao.getAllMessages()
+                .map { com.sift.sms.data.backup.BackupCodec.messageSignature(it) }
+                .toHashSet()
+            val toInsert = payload.messages.filter { msg ->
+                existingSignatures.add(com.sift.sms.data.backup.BackupCodec.messageSignature(msg))
+            }
+            if (toInsert.isNotEmpty()) {
+                dao.insertMessages(toInsert)
+            }
+
+            val touchedThreads = toInsert.map { it.threadId }.toSet()
+            touchedThreads.forEach { dao.refreshConversationMetadata(it) }
+
+            com.sift.sms.data.backup.BackupStats(
+                conversationsCount = payload.conversations.size,
+                messagesCount = toInsert.size,
+                blockedCount = payload.blockedSenders.size
+            )
+        }
+
     // ── Synthetic Demo Seed (Debug/Empty-Preview Helper) ──────
 
     suspend fun seedSampleMessagesIfEmpty(): Boolean = withContext(Dispatchers.IO) {

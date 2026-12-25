@@ -1060,8 +1060,15 @@ private fun MessageBubble(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
-                links.take(3).forEach { url ->
+                links.forEach { url ->
                     LinkCopyChip(url = url, onClick = { onCopyLink(url) })
+                }
+                if (links.size > 1) {
+                    LinkCopyChip(
+                        url = links.joinToString("\n"),
+                        customLabel = "Copy all (${links.size})",
+                        onClick = { onCopyLink(links.joinToString("\n")) }
+                    )
                 }
             }
         }
@@ -1114,14 +1121,19 @@ private fun MessageBubble(
 @Composable
 private fun LinkCopyChip(
     url: String,
+    customLabel: String? = null,
     onClick: () -> Unit
 ) {
-    val label = remember(url) {
-        val stripped = url
-            .removePrefix("https://")
-            .removePrefix("http://")
-            .removePrefix("www.")
-        if (stripped.length > 26) stripped.take(24) + "…" else stripped
+    val label = remember(url, customLabel) {
+        if (customLabel != null) {
+            customLabel
+        } else {
+            val stripped = url
+                .removePrefix("https://")
+                .removePrefix("http://")
+                .removePrefix("www.")
+            if (stripped.length > 26) stripped.take(24) + "…" else stripped
+        }
     }
     Surface(
         modifier = Modifier.clickable(onClick = onClick),
@@ -1142,7 +1154,7 @@ private fun LinkCopyChip(
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = "Copy $label",
+                text = if (customLabel != null) label else "Copy $label",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

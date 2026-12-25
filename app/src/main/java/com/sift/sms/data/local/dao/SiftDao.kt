@@ -308,6 +308,23 @@ interface SiftDao {
     @Upsert
     suspend fun upsertCategoryOverride(override: CategoryOverrideEntity)
 
+    // ── Backup / Export / Travel scanning ─────────────────────
+
+    @Query("SELECT * FROM conversations")
+    suspend fun getAllConversations(): List<ConversationEntity>
+
+    @Query("SELECT * FROM messages ORDER BY timestamp ASC")
+    suspend fun getAllMessages(): List<MessageEntity>
+
+    @Query("SELECT * FROM messages WHERE deletedAt IS NULL ORDER BY timestamp DESC")
+    fun observeAllActiveMessages(): Flow<List<MessageEntity>>
+
+    @Query("SELECT * FROM blocked_senders")
+    suspend fun getAllBlockedSenders(): List<BlockedSenderEntity>
+
+    @Query("SELECT * FROM category_overrides")
+    suspend fun getAllCategoryOverrides(): List<CategoryOverrideEntity>
+
     // ── Helper transaction ────────────────────────────────────
 
     @Transaction

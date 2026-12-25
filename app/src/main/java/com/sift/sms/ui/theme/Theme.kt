@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.sift.sms.domain.model.ColorPaletteTheme
 import com.sift.sms.domain.model.SmsCategory
 import com.sift.sms.domain.model.ThemeMode
 
@@ -149,9 +150,60 @@ object SiftTheme {
         @Composable get() = LocalSiftColors.current
 }
 
+private val OceanLightColorScheme = LightColorScheme.copy(
+    primary = Color(0xFF1E62B0),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE3EEF9),
+    onPrimaryContainer = Color(0xFF0A2A52),
+    background = Color(0xFFF5F7FA),
+    surfaceContainerLow = Color(0xFFEEF2F6),
+    surfaceContainer = Color(0xFFE5EAF0),
+    surfaceContainerHigh = Color(0xFFDCE3EB),
+    outlineVariant = Color(0xFFDDE3EB)
+)
+
+private val OceanDarkColorScheme = DarkColorScheme.copy(
+    primary = Color(0xFF64A8FF),
+    onPrimary = Color(0xFF062347),
+    primaryContainer = Color(0xFF163252),
+    onPrimaryContainer = Color(0xFFCDE3FF),
+    background = Color(0xFF0A0D12),
+    surface = Color(0xFF10151C),
+    surfaceContainerLow = Color(0xFF141A22),
+    surfaceContainer = Color(0xFF1A222C),
+    surfaceContainerHigh = Color(0xFF232D3B),
+    outlineVariant = Color(0xFF222B38)
+)
+
+private val ForestLightColorScheme = LightColorScheme.copy(
+    primary = Color(0xFF1F6E4A),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFE3F2EB),
+    onPrimaryContainer = Color(0xFF0A3320),
+    background = Color(0xFFF5F8F6),
+    surfaceContainerLow = Color(0xFFEEF3F0),
+    surfaceContainer = Color(0xFFE5ECE8),
+    surfaceContainerHigh = Color(0xFFDBE5DF),
+    outlineVariant = Color(0xFFDDE5DF)
+)
+
+private val ForestDarkColorScheme = DarkColorScheme.copy(
+    primary = Color(0xFF65C996),
+    onPrimary = Color(0xFF07311E),
+    primaryContainer = Color(0xFF153828),
+    onPrimaryContainer = Color(0xFFC5F2DB),
+    background = Color(0xFF0A0E0C),
+    surface = Color(0xFF101613),
+    surfaceContainerLow = Color(0xFF141C18),
+    surfaceContainer = Color(0xFF1A241F),
+    surfaceContainerHigh = Color(0xFF233029),
+    outlineVariant = Color(0xFF212E27)
+)
+
 @Composable
 fun SiftSmsTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    colorPalette: ColorPaletteTheme = ColorPaletteTheme.SIFT,
     useDynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
@@ -166,6 +218,8 @@ fun SiftSmsTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
+        colorPalette == ColorPaletteTheme.OCEAN -> if (darkTheme) OceanDarkColorScheme else OceanLightColorScheme
+        colorPalette == ColorPaletteTheme.FOREST -> if (darkTheme) ForestDarkColorScheme else ForestLightColorScheme
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }

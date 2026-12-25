@@ -293,14 +293,6 @@ fun InboxScreen(
                     }
                 }
 
-                IconButton(onClick = onNewMessage) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "New message",
-                        tint = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-
                 Box {
                     IconButton(onClick = { showOverflow = true }) {
                         Icon(

@@ -104,8 +104,20 @@ data class SimInfo(
     val number: String? = null
 )
 
+enum class ColorPaletteTheme(val id: String, val label: String, val description: String) {
+    SIFT("sift", "Sift Vermilion", "Warm paper & signal vermilion"),
+    OCEAN("ocean", "Nordic Ocean", "Cool slate & cerulean blue"),
+    FOREST("forest", "Emerald Forest", "Soft sage & botanical green");
+
+    companion object {
+        fun fromId(id: String?): ColorPaletteTheme =
+            entries.firstOrNull { it.id == id } ?: SIFT
+    }
+}
+
 data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val colorPalette: ColorPaletteTheme = ColorPaletteTheme.SIFT,
     val useDynamicColor: Boolean = false,
     val notificationPrivacy: NotificationPrivacy = NotificationPrivacy.FULL,
     val notificationsEnabled: Boolean = true,

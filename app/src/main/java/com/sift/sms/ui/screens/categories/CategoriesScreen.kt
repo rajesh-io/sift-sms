@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
@@ -72,6 +73,7 @@ class CategoriesViewModel @Inject constructor(
 @Composable
 fun CategoriesScreen(
     onOpenCategory: (SmsCategory) -> Unit,
+    onOpenTravel: () -> Unit,
     onOpenStarred: () -> Unit,
     onOpenArchived: () -> Unit,
     onOpenTrash: () -> Unit,
@@ -173,6 +175,13 @@ fun CategoriesScreen(
 
         item {
             SettingsSectionHeader(title = "Collections")
+            SettingsRow(
+                icon = Icons.Rounded.Luggage,
+                title = "Travel reminders",
+                subtitle = "Flights, trains & buses from your SMS",
+                iconTint = MaterialTheme.colorScheme.primary,
+                onClick = onOpenTravel
+            )
             SettingsRow(
                 icon = Icons.Rounded.Star,
                 title = "Starred messages",

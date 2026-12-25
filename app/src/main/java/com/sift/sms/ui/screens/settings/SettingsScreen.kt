@@ -87,6 +87,10 @@ class SettingsViewModel @Inject constructor(
         prefsDataSource.setThemeMode(mode)
     }
 
+    fun setColorPalette(palette: com.sift.sms.domain.model.ColorPaletteTheme) = viewModelScope.launch {
+        prefsDataSource.setColorPalette(palette)
+    }
+
     fun setDynamicColor(enabled: Boolean) = viewModelScope.launch {
         prefsDataSource.setUseDynamicColor(enabled)
     }
@@ -119,6 +123,16 @@ class SettingsViewModel @Inject constructor(
         val count = repository.syncMessages(incremental = false)
         onDone(count)
     }
+
+    fun exportBackup(onResult: (Result<Pair<String, com.sift.sms.data.backup.BackupStats>>) -> Unit) =
+        viewModelScope.launch {
+            onResult(runCatching { repository.exportBackupJson(BuildConfig.VERSION_NAME) })
+        }
+
+    fun importBackup(json: String, onResult: (Result<com.sift.sms.data.backup.BackupStats>) -> Unit) =
+        viewModelScope.launch {
+            onResult(runCatching { repository.importBackupJson(json) })
+        }
 }
 
 @Composable
@@ -130,12 +144,80 @@ fun SettingsScreen(
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isDefault = viewModel.roleHelper.isDefaultSmsApp()
 
     var showThemeSheet by remember { mutableStateOf(false) }
+    var showPaletteSheet by remember { mutableStateOf(false) }
     var showPrivacySheet by remember { mutableStateOf(false) }
     var showSimSheet by remember { mutableStateOf(false) }
     var showPrivacyDashboard by remember { mutableStateOf(false) }
+
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        viewModel.exportBackup { result ->
+            result.fold(
+                onSuccess = { (json, stats) ->
+                    runCatching {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        }
+                    }.fold(
+                        onSuccess = {
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    "Exported ${stats.conversationsCount} chats (${stats.messagesCount} messages)"
+                                )
+                            }
+                        },
+                        onFailure = { err ->
+                            scope.launch {
+                                snackbarHostState.showSnackbar("Export failed: ${err.localizedMessage}")
+                            }
+                        }
+                    )
+                },
+                onFailure = { err ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Export failed: ${err.localizedMessage}")
+                    }
+                }
+            )
+        }
+    }
+
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val json = runCatching {
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                input.readBytes().toString(Charsets.UTF_8)
+            }
+        }.getOrNull()
+        if (json.isNullOrBlank()) {
+            scope.launch { snackbarHostState.showSnackbar("Could not read backup file") }
+            return@rememberLauncherForActivityResult
+        }
+        viewModel.importBackup(json) { result ->
+            result.fold(
+                onSuccess = { stats ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            "Imported ${stats.messagesCount} new messages (${stats.conversationsCount} chats)"
+                        )
+                    }
+                },
+                onFailure = { err ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar("Import failed: ${err.localizedMessage}")
+                    }
+                }
+            )
+        }
+    }
 
     LazyColumn(
         modifier = Modifier
@@ -162,9 +244,15 @@ fun SettingsScreen(
             SettingsSectionHeader(title = "Appearance")
             SettingsRow(
                 icon = Icons.Rounded.DarkMode,
-                title = "Theme",
+                title = "Theme mode",
                 subtitle = prefs.themeMode.label,
                 onClick = { showThemeSheet = true }
+            )
+            SettingsRow(
+                icon = Icons.Rounded.Palette,
+                title = "Color palette",
+                subtitle = prefs.colorPalette.label,
+                onClick = { showPaletteSheet = true }
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SettingsRow(
@@ -255,10 +343,32 @@ fun SettingsScreen(
             )
         }
 
+        // Backup & Data
+        item {
+            SettingsSectionHeader(title = "Backup & Data")
+            SettingsRow(
+                icon = Icons.Rounded.Sync,
+                title = "Export backup",
+                subtitle = "Save versioned JSON backup locally for future versions",
+                onClick = {
+                    val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                        .format(java.util.Date())
+                    exportLauncher.launch("sift-sms-backup-$date.json")
+                }
+            )
+            SettingsRow(
+                icon = Icons.Rounded.Sync,
+                title = "Import backup",
+                subtitle = "Restore messages, categories, stars & blocks safely",
+                onClick = {
+                    importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                }
+            )
+        }
+
         // Privacy & Security
         item {
             SettingsSectionHeader(title = "Privacy & Security")
-            val context = androidx.compose.ui.platform.LocalContext.current
             SettingsRow(
                 icon = Icons.Rounded.Fingerprint,
                 title = "Biometric app lock",
@@ -302,7 +412,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Rounded.Shield,
                 title = "Privacy promise",
-                subtitle = "Offline-first • Zero internet permission",
+                subtitle = "Private by architecture, not just by policy",
                 iconTint = SiftTheme.colors.success,
                 onClick = { showPrivacyDashboard = true }
             )
@@ -323,7 +433,7 @@ fun SettingsScreen(
         ModalBottomSheet(onDismissRequest = { showThemeSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Theme",
+                    text = "Theme mode",
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
@@ -346,6 +456,60 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f)
                         )
                         if (prefs.themeMode == mode) {
+                            Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showPaletteSheet) {
+        ModalBottomSheet(onDismissRequest = { showPaletteSheet = false }) {
+            Column(modifier = Modifier.padding(bottom = 28.dp)) {
+                Text(
+                    text = "Color palette",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
+                )
+                com.sift.sms.domain.model.ColorPaletteTheme.entries.forEach { palette ->
+                    val swatch = when (palette) {
+                        com.sift.sms.domain.model.ColorPaletteTheme.SIFT -> androidx.compose.ui.graphics.Color(0xFFD94126)
+                        com.sift.sms.domain.model.ColorPaletteTheme.OCEAN -> androidx.compose.ui.graphics.Color(0xFF1E62B0)
+                        com.sift.sms.domain.model.ColorPaletteTheme.FOREST -> androidx.compose.ui.graphics.Color(0xFF1F6E4A)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                viewModel.setColorPalette(palette)
+                                viewModel.setDynamicColor(false)
+                                showPaletteSheet = false
+                            }
+                            .padding(horizontal = SiftSpacing.md, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .height(24.dp)
+                                .width(24.dp)
+                                .background(swatch, androidx.compose.foundation.shape.CircleShape)
+                        )
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = palette.label,
+                                style = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = if (prefs.colorPalette == palette && !prefs.useDynamicColor) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            )
+                            Text(
+                                text = palette.description,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SiftTheme.colors.mutedText
+                            )
+                        }
+                        if (prefs.colorPalette == palette && !prefs.useDynamicColor) {
                             Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
                         }
                     }
@@ -438,23 +602,49 @@ fun SettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = SiftSpacing.md, end = SiftSpacing.md, bottom = 32.dp)
+                    .padding(start = SiftSpacing.lg, end = SiftSpacing.lg, bottom = 36.dp)
             ) {
-                Text("Privacy dashboard", style = MaterialTheme.typography.titleLarge)
-                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Rounded.Shield,
+                        contentDescription = null,
+                        tint = SiftTheme.colors.success
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("Privacy promise", style = MaterialTheme.typography.headlineMedium)
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Private by architecture, not just by policy.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(18.dp))
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(SiftSpacing.md)) {
-                        PrivacyCheckLine("Network access", "Disabled (no INTERNET permission)")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
-                        PrivacyCheckLine("Categorization", "100% local rule engine")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
-                        PrivacyCheckLine("Cloud backup", "Disabled (allowBackup = false)")
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
-                        PrivacyCheckLine("Ads & trackers", "None included")
+                        PrivacyPromiseItem(
+                            title = "Offline only",
+                            detail = "Sift does not request the INTERNET permission. Android itself prevents any data from leaving your phone."
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
+                        PrivacyPromiseItem(
+                            title = "100% on-device intelligence",
+                            detail = "Categories, OTP detection, and travel reminders run locally with deterministic rules—no remote AI."
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
+                        PrivacyPromiseItem(
+                            title = "No silent cloud backups",
+                            detail = "allowBackup is disabled. You decide when to export or import a local backup file."
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
+                        PrivacyPromiseItem(
+                            title = "Zero ads, trackers, or accounts",
+                            detail = "No analytics SDKs, no ad networks, and no sign-in required."
+                        )
                     }
                 }
             }
@@ -463,19 +653,18 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun PrivacyCheckLine(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+private fun PrivacyPromiseItem(title: String, detail: String) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f)
+            text = title,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurface
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.height(3.dp))
         Text(
-            text = value,
-            style = MaterialTheme.typography.labelMedium,
-            color = SiftTheme.colors.success
+            text = detail,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
