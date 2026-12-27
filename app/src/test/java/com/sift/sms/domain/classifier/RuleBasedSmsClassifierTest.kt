@@ -131,4 +131,28 @@ class RuleBasedSmsClassifierTest {
         assertThat(result.category).isEqualTo(SmsCategory.PERSONAL)
         assertThat(result.isLikelySpam).isFalse()
     }
+
+    @Test
+    fun `classifies flight train and bus confirmations as Travel and Booking`() {
+        val flight = classifier.classify(
+            sender = "VM-INDIGO",
+            body = "IndiGo flight 6E-204 BLR to DEL confirmed. PNR: X7K9M2. Dep 28 Dec 14:30.",
+            isKnownContact = false
+        )
+        val train = classifier.classify(
+            sender = "AD-IRCTC",
+            body = "IRCTC: Ticket confirmed. PNR:4829130472 Train 12951 Rajdhani Express on 30-12-2026.",
+            isKnownContact = false
+        )
+        val bus = classifier.classify(
+            sender = "AX-REDBUS",
+            body = "redBus: Your bus booking is confirmed from Bengaluru to Hyderabad. Boarding point: Madiwala.",
+            isKnownContact = false
+        )
+        assertThat(flight.category).isEqualTo(SmsCategory.TRAVEL)
+        assertThat(train.category).isEqualTo(SmsCategory.TRAVEL)
+        assertThat(bus.category).isEqualTo(SmsCategory.TRAVEL)
+        assertThat(SmsCategory.TRANSACTIONS.shortLabel).isEqualTo("Transactions")
+        assertThat(SmsCategory.TRAVEL.shortLabel).isEqualTo("Travel")
+    }
 }

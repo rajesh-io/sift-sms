@@ -110,6 +110,7 @@ class NotificationHelper @Inject constructor(
             SmsCategory.PERSONAL -> CHANNEL_PERSONAL
             SmsCategory.OTP -> CHANNEL_OTP
             SmsCategory.TRANSACTIONS -> CHANNEL_TRANSACTIONS
+            SmsCategory.TRAVEL -> CHANNEL_TRANSACTIONS
             SmsCategory.PROMOTIONS -> CHANNEL_PROMOTIONS
             SmsCategory.OTHER -> CHANNEL_OTHER
         }

@@ -124,15 +124,25 @@ class SettingsViewModel @Inject constructor(
         onDone(count)
     }
 
-    fun exportBackup(onResult: (Result<Pair<String, com.sift.sms.data.backup.BackupStats>>) -> Unit) =
-        viewModelScope.launch {
-            onResult(runCatching { repository.exportBackupJson(BuildConfig.VERSION_NAME) })
-        }
+    fun exportEncryptedBackup(
+        passphrase: String,
+        onResult: (Result<Pair<String, com.sift.sms.data.backup.BackupStats>>) -> Unit
+    ) = viewModelScope.launch {
+        onResult(runCatching { repository.exportEncryptedBackup(BuildConfig.VERSION_NAME, passphrase) })
+    }
 
     fun importBackup(json: String, onResult: (Result<com.sift.sms.data.backup.BackupStats>) -> Unit) =
         viewModelScope.launch {
             onResult(runCatching { repository.importBackupJson(json) })
         }
+
+    fun importEncryptedBackup(
+        encryptedContent: String,
+        passphrase: String,
+        onResult: (Result<com.sift.sms.data.backup.BackupStats>) -> Unit
+    ) = viewModelScope.launch {
+        onResult(runCatching { repository.importEncryptedBackup(encryptedContent, passphrase) })
+    }
 }
 
 @Composable
@@ -152,23 +162,33 @@ fun SettingsScreen(
     var showPrivacySheet by remember { mutableStateOf(false) }
     var showSimSheet by remember { mutableStateOf(false) }
     var showPrivacyDashboard by remember { mutableStateOf(false) }
+    var showExportPassphraseDialog by remember { mutableStateOf(false) }
+    var pendingExportPassphrase by remember { mutableStateOf<String?>(null) }
+    var pendingImportEncryptedContent by remember { mutableStateOf<String?>(null) }
+    var exportPassphrase by remember { mutableStateOf("") }
+    var exportConfirmPassphrase by remember { mutableStateOf("") }
+    var exportPassphraseError by remember { mutableStateOf<String?>(null) }
+    var importPassphrase by remember { mutableStateOf("") }
+    var importPassphraseError by remember { mutableStateOf<String?>(null) }
 
     val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        viewModel.exportBackup { result ->
+        val passphrase = pendingExportPassphrase
+        pendingExportPassphrase = null
+        if (uri == null || passphrase.isNullOrEmpty()) return@rememberLauncherForActivityResult
+        viewModel.exportEncryptedBackup(passphrase) { result ->
             result.fold(
-                onSuccess = { (json, stats) ->
+                onSuccess = { (encryptedJson, stats) ->
                     runCatching {
                         context.contentResolver.openOutputStream(uri)?.use { out ->
-                            out.write(json.toByteArray(Charsets.UTF_8))
+                            out.write(encryptedJson.toByteArray(Charsets.UTF_8))
                         }
                     }.fold(
                         onSuccess = {
                             scope.launch {
                                 snackbarHostState.showSnackbar(
-                                    "Exported ${stats.conversationsCount} chats (${stats.messagesCount} messages)"
+                                    "Encrypted backup saved (${stats.conversationsCount} chats, ${stats.messagesCount} messages)"
                                 )
                             }
                         },
@@ -192,30 +212,37 @@ fun SettingsScreen(
         contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val json = runCatching {
+        val raw = runCatching {
             context.contentResolver.openInputStream(uri)?.use { input ->
                 input.readBytes().toString(Charsets.UTF_8)
             }
         }.getOrNull()
-        if (json.isNullOrBlank()) {
+        if (raw.isNullOrBlank()) {
             scope.launch { snackbarHostState.showSnackbar("Could not read backup file") }
             return@rememberLauncherForActivityResult
         }
-        viewModel.importBackup(json) { result ->
-            result.fold(
-                onSuccess = { stats ->
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            "Imported ${stats.messagesCount} new messages (${stats.conversationsCount} chats)"
-                        )
+        if (com.sift.sms.data.backup.BackupCrypto.isEncryptedBackup(raw)) {
+            importPassphrase = ""
+            importPassphraseError = null
+            pendingImportEncryptedContent = raw
+        } else {
+            // Backward compatibility: still allow importing legacy unencrypted v1.4.0 JSON backups
+            viewModel.importBackup(raw) { result ->
+                result.fold(
+                    onSuccess = { stats ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar(
+                                "Imported ${stats.messagesCount} new messages (${stats.conversationsCount} chats)"
+                            )
+                        }
+                    },
+                    onFailure = { err ->
+                        scope.launch {
+                            snackbarHostState.showSnackbar("Import failed: ${err.localizedMessage}")
+                        }
                     }
-                },
-                onFailure = { err ->
-                    scope.launch {
-                        snackbarHostState.showSnackbar("Import failed: ${err.localizedMessage}")
-                    }
-                }
-            )
+                )
+            }
         }
     }
 
@@ -347,21 +374,22 @@ fun SettingsScreen(
         item {
             SettingsSectionHeader(title = "Backup & Data")
             SettingsRow(
-                icon = Icons.Rounded.Sync,
-                title = "Export backup",
-                subtitle = "Save versioned JSON backup locally for future versions",
+                icon = Icons.Rounded.Shield,
+                title = "Export encrypted backup",
+                subtitle = "AES-256-GCM passphrase-protected file",
                 onClick = {
-                    val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                        .format(java.util.Date())
-                    exportLauncher.launch("sift-sms-backup-$date.json")
+                    exportPassphrase = ""
+                    exportConfirmPassphrase = ""
+                    exportPassphraseError = null
+                    showExportPassphraseDialog = true
                 }
             )
             SettingsRow(
                 icon = Icons.Rounded.Sync,
                 title = "Import backup",
-                subtitle = "Restore messages, categories, stars & blocks safely",
+                subtitle = "Decrypt & restore encrypted or legacy backup files",
                 onClick = {
-                    importLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                    importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"))
                 }
             )
         }
@@ -649,6 +677,146 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+    if (showExportPassphraseDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExportPassphraseDialog = false },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Encrypt backup", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column {
+                    Text(
+                        text = "Choose a passphrase (at least ${com.sift.sms.data.backup.BackupCrypto.MIN_PASSPHRASE_LENGTH} characters). Your backup is encrypted with AES-256-GCM and cannot be read or recovered without it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = exportPassphrase,
+                        onValueChange = {
+                            exportPassphrase = it
+                            exportPassphraseError = null
+                        },
+                        label = { Text("Passphrase") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = exportConfirmPassphrase,
+                        onValueChange = {
+                            exportConfirmPassphrase = it
+                            exportPassphraseError = null
+                        },
+                        label = { Text("Confirm passphrase") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!exportPassphraseError.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = exportPassphraseError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    when {
+                        exportPassphrase.length < com.sift.sms.data.backup.BackupCrypto.MIN_PASSPHRASE_LENGTH ->
+                            exportPassphraseError = "Use at least ${com.sift.sms.data.backup.BackupCrypto.MIN_PASSPHRASE_LENGTH} characters."
+                        exportPassphrase != exportConfirmPassphrase ->
+                            exportPassphraseError = "Passphrases do not match."
+                        else -> {
+                            pendingExportPassphrase = exportPassphrase
+                            showExportPassphraseDialog = false
+                            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                                .format(java.util.Date())
+                            exportLauncher.launch("sift-sms-encrypted-$date.json")
+                        }
+                    }
+                }) {
+                    Text("Continue", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showExportPassphraseDialog = false }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
+    }
+
+    pendingImportEncryptedContent?.let { encryptedContent ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingImportEncryptedContent = null },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            title = { Text("Decrypt backup", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Column {
+                    Text(
+                        text = "Enter the passphrase used when this encrypted backup was created.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    androidx.compose.material3.OutlinedTextField(
+                        value = importPassphrase,
+                        onValueChange = {
+                            importPassphrase = it
+                            importPassphraseError = null
+                        },
+                        label = { Text("Passphrase") },
+                        singleLine = true,
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (!importPassphraseError.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = importPassphraseError!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    if (importPassphrase.isEmpty()) {
+                        importPassphraseError = "Enter your passphrase."
+                        return@TextButton
+                    }
+                    viewModel.importEncryptedBackup(encryptedContent, importPassphrase) { result ->
+                        result.fold(
+                            onSuccess = { stats ->
+                                pendingImportEncryptedContent = null
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        "Decrypted & imported ${stats.messagesCount} new messages (${stats.conversationsCount} chats)"
+                                    )
+                                }
+                            },
+                            onFailure = { err ->
+                                importPassphraseError = err.localizedMessage
+                                    ?: "Incorrect passphrase or corrupted backup file."
+                            }
+                        )
+                    }
+                }) {
+                    Text("Decrypt & Import", fontWeight = FontWeight.SemiBold)
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingImportEncryptedContent = null }) {
+                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        )
     }
 }
 

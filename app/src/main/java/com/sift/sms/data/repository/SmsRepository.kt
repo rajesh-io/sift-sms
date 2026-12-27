@@ -690,6 +690,25 @@ class SmsRepository @Inject constructor(
             )
         }
 
+    /** Exports an AES-256-GCM encrypted backup file protected by [passphrase]. */
+    suspend fun exportEncryptedBackup(
+        appVersion: String,
+        passphrase: String
+    ): Pair<String, com.sift.sms.data.backup.BackupStats> = withContext(Dispatchers.IO) {
+        val (plainJson, stats) = exportBackupJson(appVersion)
+        val encrypted = com.sift.sms.data.backup.BackupCrypto.encrypt(plainJson, passphrase)
+        encrypted to stats
+    }
+
+    /** Decrypts an AES-256-GCM encrypted backup envelope with [passphrase] and imports it. */
+    suspend fun importEncryptedBackup(
+        encryptedContent: String,
+        passphrase: String
+    ): com.sift.sms.data.backup.BackupStats = withContext(Dispatchers.IO) {
+        val plainJson = com.sift.sms.data.backup.BackupCrypto.decrypt(encryptedContent, passphrase)
+        importBackupJson(plainJson)
+    }
+
     // ── Synthetic Demo Seed (Debug/Empty-Preview Helper) ──────
 
     suspend fun seedSampleMessagesIfEmpty(): Boolean = withContext(Dispatchers.IO) {

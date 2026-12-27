@@ -122,6 +122,10 @@ class RuleBasedSmsClassifier : SmsClassifier {
         "FLPKRT", "BLUDRT", "DELHVY", "EKART"
     )
 
+    private val travelBookingRegex = Regex(
+        """\b(pnr\s*[:#-]?\s*[a-z0-9]{5,12}|flight\s+(?:no\.?\s*)?(?:6e|ai|uk|qp|sg|ix|g8|ek|qr|ba|lh|\d)|indigo|air\s*india|vistara|akasa|spicejet|irctc|indian\s+railways?|train\s+(?:no\.?\s*)?\d{4,5}|rajdhani|shatabdi|vande\s+bharat|redbus|abhibus|ksrtc|tsrtc|apsrtc|boarding\s+(?:pass|gate|point)|web\s*check[\s-]?in|hotel\s+booking|check[\s-]?in\s+date|booking\s+(?:confirmed|id)\b|makemytrip|goibibo|cleartrip|easemytrip|ixigo|oyo|airbnb|bookmyshow)\b""",
+        RegexOption.IGNORE_CASE
+    )
     private val promoKeywords = Regex(
         """\b(flat\s+\d+%?\s*off|upto\s+\d+%?\s*off|up\s+to\s+\d+%?\s*off|%\s*off|discount|sale\s+(?:is\s+)?live|mega\s+sale|limited\s+time\s+offer|exclusive\s+offer|special\s+offer|use\s+code|promo\s+code|coupon|shop\s+now|buy\s+now|order\s+now|hurry|last\s+day|flash\s+sale|free\s+delivery|voucher|reward\s+points?\s+expir|unsubscribe|opt\s*out|reply\s+stop|t&c\s+apply|pre[\s-]?approved\s+loan|apply\s+now|instant\s+loan|win\s+cash|jackpot)\b""",
         RegexOption.IGNORE_CASE
@@ -176,9 +180,19 @@ class RuleBasedSmsClassifier : SmsClassifier {
             )
         }
 
+        // 2.5. Travel & Booking confirmations (flights, trains, buses, hotels, events)
+        val promoScore = countMatches(promoKeywords, cleanBody)
+        if (travelBookingRegex.containsMatchIn(cleanBody) && promoScore == 0 && !isSpam && dltSuffix != "P") {
+            return ClassificationResult(
+                category = SmsCategory.TRAVEL,
+                confidence = 0.90f,
+                otpCode = otpCode,
+                isLikelySpam = false
+            )
+        }
+
         // 3. Transaction / banking / billing / order updates
         val txnScore = countMatches(transactionKeywords, cleanBody)
-        val promoScore = countMatches(promoKeywords, cleanBody)
         val isKnownFinancialSender = dltEntity != null && financialSenders.any { dltEntity.contains(it) }
 
         if (txnScore >= 1 && (txnScore >= promoScore || isKnownFinancialSender) &&

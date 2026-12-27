@@ -111,6 +111,7 @@ data class SiftExtendedColors(
     fun categoryColor(category: SmsCategory): Color = when (category) {
         SmsCategory.PERSONAL -> if (isDark) CategoryPersonalDark else CategoryPersonalLight
         SmsCategory.TRANSACTIONS -> if (isDark) CategoryTransactionsDark else CategoryTransactionsLight
+        SmsCategory.TRAVEL -> if (isDark) CategoryTravelDark else CategoryTravelLight
         SmsCategory.OTP -> if (isDark) CategoryOtpDark else CategoryOtpLight
         SmsCategory.PROMOTIONS -> if (isDark) CategoryPromotionsDark else CategoryPromotionsLight
         SmsCategory.OTHER -> if (isDark) CategoryOtherDark else CategoryOtherLight

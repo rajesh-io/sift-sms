@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Password
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Star
@@ -65,6 +66,7 @@ import kotlin.math.abs
 fun categoryIcon(category: SmsCategory): ImageVector = when (category) {
     SmsCategory.PERSONAL -> Icons.Rounded.Person
     SmsCategory.TRANSACTIONS -> Icons.Rounded.AccountBalance
+    SmsCategory.TRAVEL -> androidx.compose.material.icons.Icons.Rounded.Luggage
     SmsCategory.OTP -> Icons.Rounded.Password
     SmsCategory.PROMOTIONS -> Icons.Rounded.LocalOffer
     SmsCategory.OTHER -> Icons.Rounded.Forum
@@ -389,6 +391,7 @@ fun CategoryFilterStrip(
         null,
         SmsCategory.PERSONAL,
         SmsCategory.TRANSACTIONS,
+        SmsCategory.TRAVEL,
         SmsCategory.OTP,
         SmsCategory.PROMOTIONS,
         SmsCategory.OTHER

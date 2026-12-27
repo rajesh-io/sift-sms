@@ -8,3 +8,5 @@ b974b4740d03ab4ccc07a23b6e6f188e31ba330a650393b7be19ae55bc410e08  sift-sms-v1.3.
 e90ae37246f416b8f4d6eff36850c390e9a09bde67c2150cc81687d834bf2a6e  sift-sms-v1.3.0-release-unsigned.apk
 31a18ed105fa9afecb4e2dc77f63521ee2c98be0ad18c54c774aa5d0b20bca65  sift-sms-v1.4.0-debug.apk
 19fc4a48d684218c2396a041a885d377e55597c5cbe5efb3a3ed9ade44bf0a83  sift-sms-v1.4.0-release-unsigned.apk
+ee6631cb5ba73ae01da7140cea088d6ea8de9c5c0ef8b949a9b7b6c0dbf0fda3  sift-sms-v1.5.0-debug.apk
+7848510860650468abbbf45753054600d1ca9f60915a97a423c4f7ecf214c68a  sift-sms-v1.5.0-release-unsigned.apk

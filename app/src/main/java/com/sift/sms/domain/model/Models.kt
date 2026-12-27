@@ -10,7 +10,8 @@ enum class SmsCategory(
     val shortLabel: String
 ) {
     PERSONAL("personal", "Personal", "Personal"),
-    TRANSACTIONS("transactions", "Transactions", "Finance"),
+    TRANSACTIONS("transactions", "Transactions", "Transactions"),
+    TRAVEL("travel", "Travel & Booking", "Travel"),
     OTP("otp", "OTP & Auth", "OTP"),
     PROMOTIONS("promotions", "Promotions", "Promos"),
     OTHER("other", "Other", "Other");
