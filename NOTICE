@@ -1,0 +1,39 @@
+Sift SMS Organizer
+Copyright 2026 Rajesh Pradhan
+
+This product is licensed under the Apache License, Version 2.0.
+See the LICENSE file in the repository root for the full license text, or:
+https://www.apache.org/licenses/LICENSE-2.0
+
+-------------------------------------------------------------------------------
+Third-Party Software Notices
+-------------------------------------------------------------------------------
+
+Sift uses the following open-source libraries (not modified or vendored in
+source form in this repository; resolved via Gradle from Maven Central and
+Google's Maven Repository):
+
+Runtime dependencies (Apache License 2.0)
+- Kotlin Standard Library & Coroutines (JetBrains) — Apache-2.0
+- AndroidX Core, SplashScreen, Lifecycle, Activity Compose — Apache-2.0
+- Jetpack Compose UI, Graphics, Animation, Material 3, Material Icons Extended — Apache-2.0
+- AndroidX Navigation Compose — Apache-2.0
+- AndroidX Room (runtime, ktx, paging) — Apache-2.0
+- AndroidX Paging (runtime, compose) — Apache-2.0
+- AndroidX DataStore Preferences — Apache-2.0
+- AndroidX WorkManager — Apache-2.0
+- AndroidX Biometric — Apache-2.0
+- Hilt / Dagger & AndroidX Hilt integrations (Google) — Apache-2.0
+- Coil Compose (io.coil-kt) — Apache-2.0
+
+Build & test dependencies
+- Android Gradle Plugin & KSP — Apache-2.0
+- Google Truth — Apache-2.0
+- Cash App Turbine — Apache-2.0
+- AndroidX Test & Espresso — Apache-2.0
+- JUnit 4 (junit:junit) — Eclipse Public License 1.0 (EPL-1.0)
+- Robolectric (org.robolectric:robolectric) — MIT License
+
+Bundled assets
+- No proprietary third-party fonts, stock images, or branding assets are
+  bundled in this repository. Launcher icons are original vector drawables.
