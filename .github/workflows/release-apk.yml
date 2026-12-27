@@ -1,16 +1,34 @@
-name: Build & Release APK
+name: Release APK (Draft)
+
+# Creates a DRAFT GitHub Release only — never auto-publishes.
+# Never ships a debug APK as a stable public release.
+# Configure these repository secrets to produce signed release APKs:
+#   - SIFT_KEYSTORE_BASE64   (base64-encoded .jks / .keystore file)
+#   - SIFT_KEYSTORE_PASSWORD
+#   - SIFT_KEY_ALIAS
+#   - SIFT_KEY_PASSWORD
 
 on:
-  push:
-    branches: [ main ]
-    tags: [ 'v*' ]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g., v1.5.2)"
+        required: true
+        type: string
+      prerelease:
+        description: "Mark draft as a prerelease"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
     runs-on: ubuntu-latest
 
     steps:
@@ -34,32 +52,108 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Check signing secrets
+        id: signing
+        env:
+          KEYSTORE_B64: ${{ secrets.SIFT_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.SIFT_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIFT_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.SIFT_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets are not configured. Building unsigned release APK artifact only — no GitHub Release will be created."
+          fi
+
+      - name: Decode release keystore
+        if: steps.signing.outputs.configured == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.SIFT_KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/sift-release.jks"
+
       - name: Run unit & database tests
         run: gradle testDebugUnitTest --no-daemon
 
-      - name: Build Debug & Release APKs
-        run: gradle assembleDebug assembleRelease --no-daemon
+      - name: Run Android lint
+        run: gradle lintDebug --no-daemon
 
-      - name: Prepare release artifacts
+      - name: Build release APK
+        env:
+          SIFT_KEYSTORE_PATH: ${{ steps.signing.outputs.configured == 'true' && format('{0}/sift-release.jks', runner.temp) || '' }}
+          SIFT_KEYSTORE_PASSWORD: ${{ secrets.SIFT_KEYSTORE_PASSWORD }}
+          SIFT_KEY_ALIAS: ${{ secrets.SIFT_KEY_ALIAS }}
+          SIFT_KEY_PASSWORD: ${{ secrets.SIFT_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+
+      - name: Prepare release assets & SHA-256 checksums
+        id: assets
         run: |
-          VERSION="${GITHUB_REF_NAME:-dev}"
-          cp app/build/outputs/apk/debug/app-debug.apk "sift-sms-${VERSION}-debug.apk"
-          cp app/build/outputs/apk/release/app-release-unsigned.apk "sift-sms-${VERSION}-release-unsigned.apk"
-          sha256sum "sift-sms-${VERSION}-debug.apk" "sift-sms-${VERSION}-release-unsigned.apk" > "sift-sms-${VERSION}-checksums.sha256"
+          VERSION="${{ inputs.tag || github.ref_name }}"
+          OUT_DIR="dist"
+          mkdir -p "$OUT_DIR"
 
-      - name: Upload APK artifacts
+          if [ "${{ steps.signing.outputs.configured }}" = "true" ]; then
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            APK_NAME="sift-sms-${VERSION}.apk"
+          else
+            APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
+            APK_NAME="sift-sms-${VERSION}-release-unsigned.apk"
+          fi
+
+          cp "$APK_SRC" "${OUT_DIR}/${APK_NAME}"
+          (cd "$OUT_DIR" && sha256sum "$APK_NAME" > "sift-sms-${VERSION}-SHA256SUMS.txt")
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+          cat > "${OUT_DIR}/RELEASE_NOTES.md" <<EOF
+          ## What's New
+          - Summarize headline changes here.
+
+          ## Improvements
+          - Summarize UX, performance, or copywriting improvements.
+
+          ## Bug Fixes
+          - Summarize resolved issues.
+
+          ## Known Issues
+          - Full MMS binary send/receive and carrier RCS are not implemented.
+
+          ## Compatibility
+          - **Minimum Android:** Android 8.0 (API 26)
+          - **Target SDK:** Android 15 (API 35)
+          - **Dual SIM:** Supported (optional Phone permission)
+
+          ## Installation & Verification
+          1. Verify the checksum before installing:
+             \`\`\`bash
+             sha256sum -c sift-sms-${VERSION}-SHA256SUMS.txt
+             \`\`\`
+          2. Install \`${APK_NAME}\` on your Android device (signed with the maintainer release key for in-place upgrades over previous signed releases).
+          3. Grant Default SMS app and SMS permissions when prompted.
+          EOF
+
+      - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sift-sms-apks
-          path: |
-            sift-sms-*.apk
-            sift-sms-*.sha256
+          name: sift-sms-release-${{ steps.assets.outputs.version }}
+          path: dist/*
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Clean up decoded keystore
+        if: always() && steps.signing.outputs.configured == 'true'
+        run: rm -f "${RUNNER_TEMP}/sift-release.jks"
+
+      - name: Create Draft GitHub Release (Signed builds only)
+        if: steps.signing.outputs.configured == 'true'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.assets.outputs.version }}
+          name: Sift ${{ steps.assets.outputs.version }}
+          draft: true
+          prerelease: ${{ inputs.prerelease == true }}
+          body_path: dist/RELEASE_NOTES.md
           files: |
-            sift-sms-*.apk
-            sift-sms-*.sha256
-          generate_release_notes: true
+            dist/*.apk
+            dist/*-SHA256SUMS.txt

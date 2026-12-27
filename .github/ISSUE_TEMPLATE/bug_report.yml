@@ -1,0 +1,76 @@
+name: Bug report
+description: Report a problem or unexpected behavior in Sift.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug!
+        **Privacy reminder:** Never include real personal SMS messages, OTP codes, bank details, or private phone numbers. Use made-up examples if needed.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear, concise description of the issue.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: How can we trigger this problem?
+      placeholder: |
+        1. Open Sift
+        2. Go to ...
+        3. Tap ...
+        4. See error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen instead?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Sift version
+      description: Check Settings → About (e.g., 1.5.1).
+      placeholder: "1.5.1"
+    validations:
+      required: true
+
+  - type: input
+    id: android
+    attributes:
+      label: Android version & device
+      description: Example — Android 15, Pixel 8 (dual SIM).
+      placeholder: "Android 15, Pixel 8"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: default-sms
+    attributes:
+      label: Is Sift set as your default SMS app?
+      options:
+        - "Yes"
+        - "No"
+        - "Not sure"
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Optional screenshots (redacted / synthetic only) or notes about permissions, SIM setup, or theme.
+    validations:
+      required: false

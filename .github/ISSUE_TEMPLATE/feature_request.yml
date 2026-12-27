@@ -1,0 +1,33 @@
+name: Feature request
+description: Suggest a feature or improvement for Sift.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for sharing an idea! Sift stays **offline-first**, **privacy-focused**, **free**, and **account-free**—keep that in mind when suggesting features.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the frustration or use case you run into.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed idea
+      description: How should this feature work for users?
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Optional — any workarounds or other approaches you thought about.
+    validations:
+      required: false

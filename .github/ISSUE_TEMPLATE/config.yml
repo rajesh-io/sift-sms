@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security Vulnerability (Private Report)
+    url: https://github.com/rajesh-io/sift-sms/security
+    about: Please report security issues privately through GitHub Security rather than public issues.
+  - name: Read the FAQ & Privacy Guide
+    url: https://github.com/rajesh-io/sift-sms#frequently-asked-questions
+    about: Check common questions about offline operation, permissions, updates, and backups.
