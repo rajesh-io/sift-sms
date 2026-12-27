@@ -1,6 +1,6 @@
 # Sift SMS Organizer — Prebuilt APKs
 
-> **Primary distribution channel:** Going forward, public releases will be distributed via [GitHub Releases](https://github.com/rajesh-io/sift-sms/releases) with SHA-256 checksums and signed release APKs (once a persistent release keystore is configured). The files in this folder are historical prebuilt artifacts from earlier milestones.
+> **Primary distribution channel:** Signed public releases (starting with `v1.5.2`) are distributed via [GitHub Releases](https://github.com/rajesh-io/sift-sms/releases) with SHA-256 checksums. The files in this folder are archived prebuilt artifacts from earlier milestones.
 
 ## Latest Archived Build: v1.5.1 (`versionCode = 7`)
 

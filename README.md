@@ -38,18 +38,22 @@ Sift keeps your SMS inbox calm and easy to scan by sorting messages locally on y
 
 ## Screenshots
 
-Screenshots have not been captured yet in this repository (automated builds here run without an Android emulator). Once captured from a physical device or emulator, they will appear in [`docs/screenshots/`](docs/screenshots/README.md):
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/01-inbox-light.jpg" alt="Inbox — Light theme" width="220" /><br /><sub><b>Inbox (Light)</b></sub></td>
+    <td align="center"><img src="docs/screenshots/02-inbox-dark.jpg" alt="Inbox — Dark theme" width="220" /><br /><sub><b>Inbox (Dark)</b></sub></td>
+    <td align="center"><img src="docs/screenshots/03-categories.jpg" alt="Categories & Collections" width="220" /><br /><sub><b>Categories</b></sub></td>
+    <td align="center"><img src="docs/screenshots/04-conversation.jpg" alt="Conversation view" width="220" /><br /><sub><b>Conversation</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/05-otp-experience.jpg" alt="OTP quick-copy banner" width="220" /><br /><sub><b>OTP Experience</b></sub></td>
+    <td align="center"><img src="docs/screenshots/06-search.jpg" alt="Search with highlighted matches" width="220" /><br /><sub><b>Search</b></sub></td>
+    <td align="center"><img src="docs/screenshots/08-privacy-settings.jpg" alt="Privacy promise sheet" width="220" /><br /><sub><b>Privacy Promise</b></sub></td>
+    <td align="center"><sub><i>Captured using synthetic sample messages only.</i></sub></td>
+  </tr>
+</table>
 
-| View | Status |
-| --- | --- |
-| Inbox (Light & Dark themes) | Pending device capture |
-| Categorized messages (`Personal`, `OTPs`, `Transactions`, `Travel`, `Promos`, `Other`) | Pending device capture |
-| Conversation screen with dual-SIM selector & link chips | Pending device capture |
-| Search with date filters & highlighted matches | Pending device capture |
-| OTP quick-copy experience | Pending device capture |
-| Settings & Privacy promise | Pending device capture |
-
-See [`docs/screenshots/README.md`](docs/screenshots/README.md) for the full capture checklist and naming conventions.
+See [`docs/screenshots/README.md`](docs/screenshots/README.md) for screenshot notes.
 
 ---
 
@@ -121,12 +125,10 @@ For full technical details—including `RECEIVE_BOOT_COMPLETED` usage, Android 1
 
 ## Download and Installation
 
-The official source for Sift downloads is this repository's [GitHub Releases](https://github.com/rajesh-io/sift-sms/releases) page.
-
-> **Current distribution note:** Prebuilt debug and unsigned release APKs from earlier builds are kept in [`release/`](release/README.md) with SHA-256 checksums. Public signed releases will be published via GitHub Releases once a persistent release signing key is configured by the maintainer.
+The official source for signed Sift APKs is this repository's [GitHub Releases](https://github.com/rajesh-io/sift-sms/releases) page. Archived prebuilt APKs from earlier milestones remain in [`release/`](release/README.md).
 
 ### Installing an APK
-1. Download the APK from the [latest GitHub Release](https://github.com/rajesh-io/sift-sms/releases/latest) (recommended once published) or verify a checksum from `SHA256SUMS.txt`.
+1. Download the signed APK (`sift-sms-vX.Y.Z.apk`) and checksum file from the [latest GitHub Release](https://github.com/rajesh-io/sift-sms/releases/latest).
 2. Open the APK on your Android device and allow installing from that source if prompted.
 3. Launch **Sift**.
 4. Follow the two-step setup screen to:
@@ -216,9 +218,6 @@ gradle assembleDebug
 gradle assembleRelease
 ```
 
-### Signed release builds
-`app/build.gradle.kts` reads signing credentials from environment variables (`SIFT_KEYSTORE_PATH`, `SIFT_KEYSTORE_PASSWORD`, `SIFT_KEY_ALIAS`, `SIFT_KEY_PASSWORD`) only when all four are set, so unsigned local builds continue to work without secrets. Never commit `.jks`, `.keystore`, or `signing.properties` files.
-
 ---
 
 ## Contributing
@@ -236,7 +235,7 @@ Contributions are welcome—bug reports, documentation improvements, tests, and 
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Development setup, conventions, and pull request workflow
 - [SECURITY.md](SECURITY.md) — Responsible disclosure guidelines
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Community expectations
-- [docs/screenshots/README.md](docs/screenshots/README.md) — Screenshot capture checklist
+- [docs/screenshots/README.md](docs/screenshots/README.md) — App screenshots & capture notes
 
 ---
 

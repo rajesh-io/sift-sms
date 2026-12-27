@@ -9,17 +9,18 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 ## [1.5.2] — `versionCode 8` (2026-12-27)
 
 ### Added
-- Official Apache License 2.0 (`LICENSE`) and `NOTICE` file (`Copyright 2026 Rajesh Pradhan`).
+- Official Apache License 2.0 (`LICENSE`) and `NOTICE` file (`Copyright 2026 Rajesh Pradhan`), recognized by GitHub.
 - Open-source community files: `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`.
 - GitHub issue templates (bug report, feature request) and pull request template.
-- Minimalist repository social preview image (`docs/assets/social-preview.png`) and screenshot capture checklist (`docs/screenshots/README.md`).
+- Minimalist repository social preview image (`docs/assets/social-preview.png`).
+- Real application screenshots in `docs/screenshots/` (light & dark inbox, categories, conversation, OTP banner, search, privacy promise) embedded in `README.md`.
 - Continuous integration workflow (`.github/workflows/ci.yml`) running unit tests, lint, and debug/release builds on PRs and pushes to `main`.
-- Optional environment-variable-based release signing configuration in `app/build.gradle.kts` (no credentials committed).
+- Signed release APK workflow (`.github/workflows/release-apk.yml`) with whitespace-safe base64 keystore decoding, `apksigner verify` validation, SHA-256 checksums, and draft release creation.
 - String resources and `<plurals>` across the entire app in `app/src/main/res/values/strings.xml`.
 
 ### Changed
 - Rewrote `README.md` as a public-facing product landing page and updated `PRIVACY.md`, `ARCHITECTURE.md`, `DEVELOPMENT_STATUS.md`, and `release/README.md` for accuracy.
-- Updated `.github/workflows/release-apk.yml` to create **draft** releases only (never auto-publish) and avoid shipping debug APKs as stable public releases.
+- Updated GitHub repository description and topics (`android`, `kotlin`, `sms`, `sms-organizer`, `jetpack-compose`, `material3`, `privacy`, `offline-first`, `open-source`).
 - Polished `OnboardingScreen` copy, animated step indicator, scrollability on compact displays, and setup card chevron affordances.
 - Improved copywriting consistency across Inbox, Categories, Search, Travel, Conversation, New Message, Contact Details, Collections, Notifications, and Settings:
   - Fixed inaccurate "permanently delete" dialogs in bulk Promotions delete and Contact Details to accurately describe moving to Trash for 30 days.

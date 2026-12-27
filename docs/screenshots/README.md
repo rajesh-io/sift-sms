@@ -1,22 +1,18 @@
-# App Screenshots Checklist
+# App Screenshots
 
-Real screenshots have not been captured yet because this repository's automated environment does not have an Android emulator or physical device.
+Real screenshots captured on an Android device using **synthetic sample messages only** (no personal SMS or private numbers).
 
-To complete the README gallery without using fabricated images, capture the following screenshots on a real Android device or emulator using **synthetic sample messages only** (never personal SMS):
-
-| File name | Screen | Notes |
+| File | Screen | Format |
 | --- | --- | --- |
-| `01-inbox-light.png` | Inbox (Light theme) | Sift Vermilion palette with **Preview with samples** loaded |
-| `02-inbox-dark.png` | Inbox (Dark theme) | Same view in OLED graphite dark mode |
-| `03-categories.png` | Categories & Collections | Shows all 6 categories + Travel, Starred, Archived, Recently deleted, Spam |
-| `04-conversation.png` | Conversation screen | Bubbles, 12h time, SIM label/switcher, link chip |
-| `05-otp-experience.png` | Conversation or Inbox OTP | Sticky verification code banner and/or one-tap Copy OTP pill |
-| `06-search.png` | Search results | Highlighted keyword match + date filter chips |
-| `07-travel-reminders.png` | Travel reminders | Synthetic flight/train/bus booking card with PNR & Add to Calendar |
-| `08-privacy-settings.png` | Settings → Privacy promise | Clean privacy promise sheet in light or dark theme |
+| [`01-inbox-light.jpg`](01-inbox-light.jpg) | Inbox (Light theme, Sift Vermilion palette) | JPEG (`1264×2656`) |
+| [`02-inbox-dark.jpg`](02-inbox-dark.jpg) | Inbox (Dark theme, OLED graphite) | JPEG (`1264×2662`) |
+| [`03-categories.jpg`](03-categories.jpg) | Categories & Collections | JPEG (`1264×2664`) |
+| [`04-conversation.jpg`](04-conversation.jpg) | Conversation screen with SIM enable chip | JPEG (`1264×2666`) |
+| [`05-otp-experience.jpg`](05-otp-experience.jpg) | Sticky OTP verification code banner & non-replyable notice | JPEG (`1264×2684`) |
+| [`06-search.jpg`](06-search.jpg) | Search results with inline highlighting & date filters | JPEG (`1264×2660`) |
+| [`08-privacy-settings.jpg`](08-privacy-settings.jpg) | Settings → Privacy promise bottom sheet | JPEG (`1264×2674`) |
 
-## Tips for Clean Captures
-- Use **Demo Mode** (`Settings → System → Developer options → Demo mode`) or crop to a consistent 9:19.5 / 9:20 aspect ratio.
-- Enable **Preview with samples** on onboarding or use synthetic messages only.
-- Optimize PNGs before committing so the repository stays lightweight.
-- Once added here, update the **Screenshots** table in [`README.md`](../../README.md) with real Markdown image links.
+## Guidelines for Updating Captures
+- Use **Preview with samples** on onboarding or synthetic messages only.
+- Keep JPEG/PNG files reasonably compressed so the repository stays lightweight.
+- Update the gallery table in [`README.md`](../../README.md) whenever files are added, renamed, or replaced.
