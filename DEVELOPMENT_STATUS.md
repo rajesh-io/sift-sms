@@ -2,31 +2,49 @@
 
 Last updated: 2026-12-27 (`v1.5.1`, `versionCode = 7`)
 
-## Release History & Fixes
-
-| Version | Highlights |
-| --- | --- |
-| `v1.0.0` (code 1) | Initial full app: Compose + M3 design system, Room v1, Default SMS role, Indian DLT/OTP classifier, Inbox/Categories/Search/Conversation/Settings, notifications, WorkManager sync |
-| `v1.1.0` (code 2) | 12-hour time format (`h:mm a`), copyable SMS links with phishing warning + opt-out toggle, keyboard/IME inset fix, Contacts search & native picker in New Message, bulk Delete all promos, Google Messages–style non-replyable sender bar |
-| `v1.2.0` (code 3) | Fixed Android 13+ `SimHelper.getPhoneNumber()` `SecurityException` that emptied active SIM list, reactive SIM refresh + 1-tap Phone permission chip, `subscriptionId` backfill, Room `v1 → v2` non-destructive `MIGRATION_1_2`, 30-day **Recently deleted (Trash)** screen & auto-purge |
-| `v1.3.0` (code 4) | Fixed Trash hiding individually deleted messages & `syncMessages()` resetting `deletedAt`; fixed Biometric Lock cold-start bypass (`initialValue = null`, `isUnlocked = false`, `onStop` re-lock, enrollment check); normalized `ContactsResolver` cache keys for queued SMS; circular floating **Create SMS** FAB; **New Message** shows existing chat history |
-| `v1.4.0` (code 5) | Removed redundant top-right compose button; added **"Setting up your inbox"** loading screen after onboarding permissions; removed 3-link cap + added **"Copy all (N)"** chip for multi-link SMS; cleaner Privacy Promise sheet; added **Nordic Ocean** & **Emerald Forest** palettes alongside **Sift Vermilion** & Material You; versioned forward/backward-compatible JSON **Export/Import backup**; local **Travel reminders** (flights, trains, buses) with PNR copy & **Add to Calendar** |
-| `v1.5.0` (code 6) | **AES-256-GCM encrypted backup export/import** (`PBKDF2WithHmacSHA256`, 120k iterations, random salt & IV, masked passphrase dialogs); renamed `Finance` tab chip to **`Transactions`**; added dedicated **`Travel & Booking`** (`SmsCategory.TRAVEL`, `Travel` chip) category |
-| `v1.5.1` (code 7) | Removed legacy unencrypted `v1.4.0` JSON import option (encrypted backups only); reordered tabs to **All, Personal, OTPs, Transactions, Travel, Promos, Other** |
-
-## Current Status
+## Implemented
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Inbox Header & FAB | Done | Single circular floating **Create SMS** button bottom-right; clean header |
-| Setup Loading Screen | Done | Shown after granting permissions until initial SMS sync finishes |
-| Multi-link Copy | Done | All unique links shown + **Copy all (N)** chip with warning dialog |
-| Themes & Palettes | Done | **Sift Vermilion**, **Nordic Ocean**, **Emerald Forest** (Light & Dark) + Material You |
-| Backup Export/Import | Done | Versioned `sift-sms-backup` JSON via Storage Access Framework (`opt*` forward/backward compatible + content signature deduplication) |
-| Travel Reminders | Done | Local `TravelParser` (IndiGo, Air India, IRCTC, redBus, etc.) + `TravelRemindersScreen` + **Add to Calendar** |
-| Privacy Promise UI | Done | Crisp, clear architectural promise sheet in Settings |
+| Default SMS App Role | Implemented | `RoleManager.ROLE_SMS` (API 29+) & pre-Q fallback; `SMS_DELIVER`, `WAP_PUSH_DELIVER`, `RESPOND_VIA_MESSAGE` |
+| Inbox & Multi-Select | Implemented | Cardless list, unread indicators, swipe-to-archive (with Undo), swipe-to-Trash, multi-select bulk actions, circular floating **New message** FAB |
+| Category Tabs & Overrides | Implemented | Ordered **All · Personal · OTPs · Transactions · Travel · Promos · Other**; deterministic `RuleBasedSmsClassifier` with Indian TRAI DLT support; persistent manual overrides |
+| Conversation & Composer | Implemented | Bubbles, date separators, 12-hour timestamps (`h:mm a`), delivery status indicators, sticky OTP banner, non-replyable sender banner, IME inset handling |
+| Multi-Link Copy & Safety | Implemented | Extracts all unique links per SMS, individual chips + **Copy all (N)** chip, optional phishing warning dialog with "Don't show this warning again" |
+| New Message & Contacts | Implemented | Live contact search, native contact picker, existing thread message preview, on-demand `ContactsResolver` with normalized cache keys |
+| Dual-SIM Support | Implemented | Android 13+ safe `SimHelper`, `SIM 1` / `SIM 2` labels, composer switcher, Settings default SIM preference, `subscriptionId` backfill, 1-tap `READ_PHONE_STATE` chip |
+| Bulk Promo Delete | Implemented | Moves all promotional conversations to Trash (30-day recovery) from Inbox banner or Promotions category view |
+| Search | Implemented | Debounced search across bodies, contact names, and numbers; date filters, quick filter chips, inline match highlighting, recent search history |
+| 30-Day Recently Deleted (Trash) | Implemented | Room `v2` (`MIGRATION_1_2`) soft-delete for both conversations and individual messages; `syncMessages()` preserves `deletedAt`; restore, delete forever, empty trash, and 30-day auto-purge |
+| Starred, Archive, Spam & Blocked | Implemented | Dedicated screens under **Categories → Collections** and Inbox overflow menu |
+| Travel Reminders | Implemented | Local `TravelParser` (IndiGo, Air India, IRCTC, redBus, etc.) + `TravelRemindersScreen` with PNR copy and **Add to Calendar** intent |
+| Notifications | Implemented | Category channels, preview privacy (`Full`, `Sender only`, `Hidden`), quiet promotions by default, grouping, Mark read / Copy OTP / Inline Reply actions |
+| Biometric App Lock | Implemented | Cold-start safe DataStore load, `onStop()` re-lock, `BiometricManager` enrollment check before enabling |
+| Themes & Palettes | Implemented | Light / Dark / System; **Sift Vermilion**, **Nordic Ocean**, **Emerald Forest**; Dynamic color on Android 12+ |
+| Encrypted Backup Export/Import | Implemented | `PBKDF2WithHmacSHA256` (120k) + `AES/GCM/NoPadding` (256-bit) via Storage Access Framework; legacy unencrypted JSON import rejected |
+| Setup Loading Screen | Implemented | **Setting up your inbox** screen shown between permission grant and completion of initial sync |
+| String Resources & Copywriting | Implemented | User-facing strings, `<plurals>`, and accessibility descriptions centralized in `app/src/main/res/values/strings.xml`; fixed inaccurate "permanent delete" and stale "finance" wording |
+| Open-Source Readiness | Implemented | Official `LICENSE` (Apache-2.0), `NOTICE`, `README.md`, `PRIVACY.md`, `ARCHITECTURE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`, GitHub templates, social preview, CI & draft signed release workflows |
 
-## Environment Limitations (Honest Report)
+## Partially Implemented
 
-- **Android Emulator**: No emulator binary or AVD image is installed in this VM, so live emulator visual/biometric testing cannot be performed here.
-- **Verification**: Full Gradle compilation (`assembleDebug`, `assembleRelease` with R8 & `lintVitalRelease`), JUnit unit tests, and Robolectric + in-memory Room tests.
+| Area | Status | Notes |
+| --- | --- | --- |
+| MMS Support | Role stub only | `MmsDeliverReceiver` satisfies Android's default SMS role requirement; binary MMS download/send/display is not implemented |
+| Notification Small Icon | Reuses foreground drawable | Uses `R.drawable.ic_launcher_foreground`; a dedicated monochrome silhouette vector is recommended for cleaner status-bar rendering |
+| Android 12+ Data Extraction Rules | Partial | `android:allowBackup="false"` is set; explicit `android:dataExtractionRules` XML is not yet added |
+| Gradle Wrapper | Missing | Repository currently relies on system-installed `gradle` 8.8; committing `gradlew` is recommended for reproducible builds |
+
+## Unimplemented (Out of Scope)
+
+- RCS messaging (carrier/Google-proprietary protocol)
+- Online bank account linking, financial aggregation, cloud sync, or external AI APIs
+- SQLCipher database-level encryption for the local Room cache
+- Dedicated Compose/Espresso `androidTest` suite
+
+## Unverified in This Environment
+
+- **Live Android Emulator / Device Testing:** No Android emulator binary or AVD image is available in this build VM. Visual layout, animations, keyboard transitions, dual-SIM hardware behavior, carrier delivery reports, biometric prompts, and `Add to Calendar` intents require verification on a physical Android device or local emulator.
+- **Actual App Screenshots:** Placeholder documentation exists at `docs/screenshots/README.md`; screenshots must be captured from a real device/emulator.
+- **Signed Release APK:** No release keystore is configured in this environment, so release signing (`SIFT_KEYSTORE_*` secrets) has not been executed end-to-end.
+- **Release History Summary:** `v1.0.0` (initial app) → `v1.1.0` (12h time, link chips, IME, contacts, bulk promo delete, non-replyable bar) → `v1.2.0` (dual-SIM fix, Room v2 Trash) → `v1.3.0` (Trash individual msgs, queued contact names, biometric fix, FAB, New Message history) → `v1.4.0` (loading screen, multi-link Copy all, Ocean/Forest palettes, Privacy promise, JSON backup, travel reminders) → `v1.5.0` (AES-256-GCM encrypted backup, Transactions/Travel categories) → `v1.5.1` (encrypted-only import, updated tab order).
