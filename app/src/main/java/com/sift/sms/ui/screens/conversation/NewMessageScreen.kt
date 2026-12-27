@@ -1,5 +1,6 @@
 package com.sift.sms.ui.screens.conversation
 
+import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.provider.ContactsContract
@@ -51,6 +52,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,14 +61,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.local.PreferencesDataSource
 import com.sift.sms.data.repository.SmsRepository
+import com.sift.sms.domain.classifier.SenderNormalizer
+import com.sift.sms.domain.model.MessageDirection
 import com.sift.sms.domain.model.SimInfo
 import com.sift.sms.domain.model.SmsCategory
+import com.sift.sms.domain.model.SmsMessage
 import com.sift.sms.sms.ContactsResolver
 import com.sift.sms.sms.DeviceContact
 import com.sift.sms.sms.SimHelper
 import com.sift.sms.ui.components.ContactAvatar
+import com.sift.sms.ui.components.DateFormatters
 import com.sift.sms.ui.theme.SiftSpacing
 import com.sift.sms.ui.theme.SiftTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -74,6 +82,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -109,11 +118,11 @@ class NewMessageViewModel @Inject constructor(
     private val _existingThreadId = MutableStateFlow<Long?>(null)
     val existingThreadId: StateFlow<Long?> = _existingThreadId
 
-    val existingMessages: StateFlow<List<com.sift.sms.domain.model.SmsMessage>> =
+    val existingMessages: StateFlow<List<SmsMessage>> =
         _existingThreadId
             .flatMapLatest { tid ->
                 if (tid != null && tid > 0L) repository.observeMessages(tid)
-                else kotlinx.coroutines.flow.flowOf(emptyList())
+                else flowOf(emptyList())
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -124,7 +133,7 @@ class NewMessageViewModel @Inject constructor(
         viewModelScope.launch {
             val clean = address.trim()
             val digits = clean.replace(Regex("[^0-9]"), "")
-            if (digits.length < 7 && !com.sift.sms.domain.classifier.SenderNormalizer.isAlphanumericSender(clean)) {
+            if (digits.length < 7 && !SenderNormalizer.isAlphanumericSender(clean)) {
                 _existingThreadId.value = null
                 return@launch
             }
@@ -150,6 +159,7 @@ class NewMessageViewModel @Inject constructor(
         recipient: String,
         body: String,
         subscriptionId: Int,
+        fallbackError: String,
         onSuccess: (Long) -> Unit,
         onError: (String) -> Unit
     ) {
@@ -157,7 +167,7 @@ class NewMessageViewModel @Inject constructor(
             val result = repository.sendMessage(recipient, body, subscriptionId)
             result.fold(
                 onSuccess = { threadId -> onSuccess(threadId) },
-                onFailure = { err -> onError(err.localizedMessage ?: "Failed to send message") }
+                onFailure = { err -> onError(err.localizedMessage ?: fallbackError) }
             )
         }
     }
@@ -171,6 +181,7 @@ fun NewMessageScreen(
     snackbarHostState: SnackbarHostState,
     viewModel: NewMessageViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
     val defaultSimId by viewModel.defaultSimId.collectAsStateWithLifecycle()
     val activeSims by viewModel.activeSims.collectAsStateWithLifecycle()
@@ -247,10 +258,13 @@ fun NewMessageScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
             }
             Text(
-                text = "New message",
+                text = stringResource(R.string.new_message_title),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -264,7 +278,7 @@ fun NewMessageScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "To",
+                text = stringResource(R.string.new_message_to_label),
                 style = MaterialTheme.typography.labelLarge,
                 color = SiftTheme.colors.mutedText
             )
@@ -272,7 +286,7 @@ fun NewMessageScreen(
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Name or phone number",
+                        text = stringResource(R.string.new_message_recipient_hint),
                         style = MaterialTheme.typography.bodyLarge,
                         color = SiftTheme.colors.mutedText
                     )
@@ -301,7 +315,7 @@ fun NewMessageScreen(
             }) {
                 Icon(
                     imageVector = Icons.Rounded.Contacts,
-                    contentDescription = "Pick from contacts",
+                    contentDescription = stringResource(R.string.new_message_pick_contact_cd),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -317,7 +331,7 @@ fun NewMessageScreen(
             if (selectedDisplayName == null && contacts.isNotEmpty() && existingMessages.isEmpty()) {
                 item {
                     Text(
-                        text = "CONTACTS",
+                        text = stringResource(R.string.new_message_section_contacts).uppercase(),
                         style = MaterialTheme.typography.labelSmall,
                         color = SiftTheme.colors.mutedText,
                         modifier = Modifier.padding(
@@ -382,13 +396,16 @@ fun NewMessageScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "PREVIOUS MESSAGES (${existingMessages.size})",
+                            text = stringResource(
+                                R.string.new_message_section_previous,
+                                existingMessages.size
+                            ).uppercase(),
                             style = MaterialTheme.typography.labelSmall,
                             color = SiftTheme.colors.mutedText
                         )
                         existingThreadId?.let { tid ->
                             Text(
-                                text = "Open full chat",
+                                text = stringResource(R.string.new_message_open_full_chat),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.clickable { onThreadCreated(tid) }
@@ -397,7 +414,7 @@ fun NewMessageScreen(
                     }
                 }
                 items(existingMessages, key = { "prev_${it.id}" }) { msg ->
-                    val isOutgoing = msg.direction == com.sift.sms.domain.model.MessageDirection.OUTGOING
+                    val isOutgoing = msg.direction == MessageDirection.OUTGOING
                     val simLabel = viewModel.resolveSimLabel(msg.subscriptionId, activeSims)
                     Column(
                         modifier = Modifier
@@ -430,7 +447,7 @@ fun NewMessageScreen(
                         }
                         Text(
                             text = buildString {
-                                append(com.sift.sms.ui.components.DateFormatters.formatMessageTime(msg.timestamp))
+                                append(DateFormatters.formatMessageTime(msg.timestamp))
                                 if (simLabel != null) append(" · $simLabel")
                             },
                             style = MaterialTheme.typography.labelSmall,
@@ -458,7 +475,7 @@ fun NewMessageScreen(
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .border(1.dp, SiftTheme.colors.hairline, RoundedCornerShape(999.dp))
                         .clickable {
-                            phonePermLauncher.launch(android.Manifest.permission.READ_PHONE_STATE)
+                            phonePermLauncher.launch(Manifest.permission.READ_PHONE_STATE)
                         }
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -471,7 +488,7 @@ fun NewMessageScreen(
                         modifier = Modifier.size(12.dp)
                     )
                     Text(
-                        text = "Tap to enable SIM 1 / SIM 2 switcher",
+                        text = stringResource(R.string.new_message_enable_sim),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -483,7 +500,7 @@ fun NewMessageScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Send via",
+                        text = stringResource(R.string.conversation_send_via),
                         style = MaterialTheme.typography.labelSmall,
                         color = SiftTheme.colors.mutedText
                     )
@@ -514,8 +531,15 @@ fun NewMessageScreen(
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "SIM ${sim.slotIndex + 1}" +
-                                    if (sim.carrierName.isNotBlank()) " · ${sim.carrierName}" else "",
+                                text = if (sim.carrierName.isNotBlank()) {
+                                    stringResource(
+                                        R.string.conversation_sim_label_with_carrier,
+                                        sim.slotIndex + 1,
+                                        sim.carrierName
+                                    )
+                                } else {
+                                    stringResource(R.string.conversation_sim_label, sim.slotIndex + 1)
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (active) MaterialTheme.colorScheme.background
                                 else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -541,7 +565,7 @@ fun NewMessageScreen(
                 ) {
                     if (body.isEmpty()) {
                         Text(
-                            text = "Text message",
+                            text = stringResource(R.string.conversation_message_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = SiftTheme.colors.mutedText
                         )
@@ -574,6 +598,7 @@ fun NewMessageScreen(
                                 recipient = effectiveRecipient,
                                 body = body.trim(),
                                 subscriptionId = subId,
+                                fallbackError = context.getString(R.string.new_message_send_failed),
                                 onSuccess = { threadId ->
                                     sending = false
                                     onThreadCreated(threadId)
@@ -588,7 +613,7 @@ fun NewMessageScreen(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "Send",
+                        contentDescription = stringResource(R.string.action_send),
                         tint = if (canSend) Color.White else SiftTheme.colors.mutedText,
                         modifier = Modifier.size(20.dp)
                     )

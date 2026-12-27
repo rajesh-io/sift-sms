@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.core.app.RemoteInput
+import com.sift.sms.R
 import com.sift.sms.data.repository.SmsRepository
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,11 @@ class NotificationActionReceiver : BroadcastReceiver() {
                             val clipboard = context.getSystemService(ClipboardManager::class.java)
                             clipboard?.setPrimaryClip(ClipData.newPlainText("OTP", otp))
                             CoroutineScope(Dispatchers.Main).launch {
-                                Toast.makeText(context, "OTP $otp copied", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.toast_otp_copied, otp),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             }
                         }
                         if (threadId > 0L) {

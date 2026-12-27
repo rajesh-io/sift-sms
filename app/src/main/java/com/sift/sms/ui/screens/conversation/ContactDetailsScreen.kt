@@ -35,6 +35,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -42,6 +44,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.Conversation
 import com.sift.sms.domain.model.SmsCategory
@@ -117,9 +120,12 @@ fun ContactDetailsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
             }
-            Text("Details", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.details_title), style = MaterialTheme.typography.titleLarge)
         }
 
         val c = conv ?: return@Column
@@ -153,26 +159,29 @@ fun ContactDetailsScreen(
 
         HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
 
-        SettingsSectionHeader(title = "Organization")
+        SettingsSectionHeader(title = stringResource(R.string.details_section_organization))
         SettingsRow(
             icon = Icons.AutoMirrored.Rounded.Label,
-            title = "Category",
+            title = stringResource(R.string.details_category_title),
             subtitle = c.category.displayName,
             onClick = { showCategorySheet = true }
         )
         SettingsRow(
             icon = if (c.isArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
-            title = if (c.isArchived) "Unarchive conversation" else "Archive conversation",
-            subtitle = "Archived threads stay out of your inbox",
+            title = stringResource(
+                if (c.isArchived) R.string.details_unarchive_title
+                else R.string.details_archive_title
+            ),
+            subtitle = stringResource(R.string.details_archive_subtitle),
             onClick = { viewModel.toggleArchive(!c.isArchived) }
         )
 
         if (!c.isKnownContact) {
-            SettingsSectionHeader(title = "Contacts")
+            SettingsSectionHeader(title = stringResource(R.string.details_section_contacts))
             SettingsRow(
                 icon = Icons.Rounded.PersonAdd,
-                title = "Add to contacts",
-                subtitle = "Save ${c.address} to your device contacts",
+                title = stringResource(R.string.details_add_contact_title),
+                subtitle = stringResource(R.string.details_add_contact_subtitle, c.address),
                 onClick = {
                     runCatching {
                         context.startActivity(viewModel.contactsResolver.buildAddToContactIntent(c.address))
@@ -181,17 +190,27 @@ fun ContactDetailsScreen(
             )
         }
 
-        SettingsSectionHeader(title = "Safety")
+        SettingsSectionHeader(title = stringResource(R.string.details_section_safety))
         SettingsRow(
             icon = Icons.Rounded.Block,
-            title = if (c.isBlocked) "Unblock sender" else "Block sender",
-            subtitle = if (c.isBlocked) "Resume showing notifications from this sender" else "Silence and move future messages to Spam & blocked",
+            title = stringResource(
+                if (c.isBlocked) R.string.details_unblock_title
+                else R.string.details_block_title
+            ),
+            subtitle = stringResource(
+                if (c.isBlocked) R.string.details_unblock_subtitle
+                else R.string.details_block_subtitle
+            ),
             onClick = { viewModel.toggleBlock(c.address, c.displayName, !c.isBlocked) }
         )
         SettingsRow(
             icon = Icons.Rounded.DeleteOutline,
-            title = "Delete conversation",
-            subtitle = "${c.messageCount} messages",
+            title = stringResource(R.string.conversation_menu_delete),
+            subtitle = pluralStringResource(
+                R.plurals.details_message_count,
+                c.messageCount,
+                c.messageCount
+            ),
             iconTint = MaterialTheme.colorScheme.error,
             onClick = { confirmDelete = true }
         )
@@ -201,7 +220,7 @@ fun ContactDetailsScreen(
         ModalBottomSheet(onDismissRequest = { showCategorySheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Assign category",
+                    text = stringResource(R.string.details_assign_category_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
@@ -236,9 +255,9 @@ fun ContactDetailsScreen(
 
     if (confirmDelete) {
         ConfirmActionDialog(
-            title = "Delete conversation?",
-            message = "This permanently removes all messages with ${conv?.displayName}.",
-            confirmLabel = "Delete",
+            title = stringResource(R.string.conversation_delete_thread_title),
+            message = stringResource(R.string.details_delete_message, conv?.displayName.orEmpty()),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 confirmDelete = false

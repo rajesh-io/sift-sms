@@ -45,6 +45,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.sift.sms.R
 import com.sift.sms.ui.screens.categories.CategoriesScreen
 import com.sift.sms.ui.screens.categories.CategoryInboxScreen
 import com.sift.sms.ui.screens.collections.ArchivedScreen
@@ -88,16 +91,16 @@ sealed class SiftRoute(val route: String) {
 
 private data class BottomTab(
     val route: String,
-    val label: String,
+    @StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 )
 
 private val bottomTabs = listOf(
-    BottomTab(SiftRoute.Inbox.route, "Inbox", Icons.Rounded.Inbox, Icons.Outlined.Inbox),
-    BottomTab(SiftRoute.Categories.route, "Categories", Icons.Rounded.Category, Icons.Outlined.Category),
-    BottomTab(SiftRoute.Search.route, "Search", Icons.Rounded.Search, Icons.Outlined.Search),
-    BottomTab(SiftRoute.Settings.route, "Settings", Icons.Rounded.Settings, Icons.Outlined.Settings)
+    BottomTab(SiftRoute.Inbox.route, R.string.nav_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
+    BottomTab(SiftRoute.Categories.route, R.string.nav_categories, Icons.Rounded.Category, Icons.Outlined.Category),
+    BottomTab(SiftRoute.Search.route, R.string.nav_search, Icons.Rounded.Search, Icons.Outlined.Search),
+    BottomTab(SiftRoute.Settings.route, R.string.nav_settings, Icons.Rounded.Settings, Icons.Outlined.Settings)
 )
 
 @Composable
@@ -143,6 +146,7 @@ fun SiftNavHost(
                     ) {
                         bottomTabs.forEach { tab ->
                             val selected = currentRoute == tab.route
+                            val tabLabel = stringResource(tab.labelRes)
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -157,13 +161,13 @@ fun SiftNavHost(
                                 icon = {
                                     Icon(
                                         imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label,
+                                        contentDescription = tabLabel,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 },
                                 label = {
                                     Text(
-                                        text = tab.label,
+                                        text = tabLabel,
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 },

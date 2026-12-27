@@ -31,12 +31,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -44,11 +49,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.launch
+import com.sift.sms.R
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.CategorySummary
 import com.sift.sms.domain.model.Conversation
 import com.sift.sms.domain.model.SmsCategory
+import com.sift.sms.ui.components.ConfirmActionDialog
 import com.sift.sms.ui.components.ConversationRow
 import com.sift.sms.ui.components.EmptyStateView
 import com.sift.sms.ui.components.SettingsRow
@@ -60,6 +66,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
@@ -95,13 +102,13 @@ fun CategoriesScreen(
                     .padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.md)
             ) {
                 Text(
-                    text = "Categories",
+                    text = stringResource(R.string.categories_title),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Sorted locally on your device",
+                    text = stringResource(R.string.categories_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = SiftTheme.colors.mutedText
                 )
@@ -139,7 +146,11 @@ fun CategoriesScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${summary.conversationCount} conversations",
+                        text = pluralStringResource(
+                            R.plurals.category_conversation_count,
+                            summary.conversationCount,
+                            summary.conversationCount
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = SiftTheme.colors.mutedText
                     )
@@ -174,37 +185,37 @@ fun CategoriesScreen(
         }
 
         item {
-            SettingsSectionHeader(title = "Collections")
+            SettingsSectionHeader(title = stringResource(R.string.categories_section_collections))
             SettingsRow(
                 icon = Icons.Rounded.Luggage,
-                title = "Travel reminders",
-                subtitle = "Flights, trains & buses from your SMS",
+                title = stringResource(R.string.collection_travel_title),
+                subtitle = stringResource(R.string.collection_travel_subtitle),
                 iconTint = MaterialTheme.colorScheme.primary,
                 onClick = onOpenTravel
             )
             SettingsRow(
                 icon = Icons.Rounded.Star,
-                title = "Starred messages",
-                subtitle = "Important texts you saved",
+                title = stringResource(R.string.collection_starred_title),
+                subtitle = stringResource(R.string.collection_starred_subtitle),
                 iconTint = SiftTheme.colors.warning,
                 onClick = onOpenStarred
             )
             SettingsRow(
                 icon = Icons.Rounded.Archive,
-                title = "Archived",
-                subtitle = "Hidden from inbox without deleting",
+                title = stringResource(R.string.collection_archived_title),
+                subtitle = stringResource(R.string.collection_archived_subtitle),
                 onClick = onOpenArchived
             )
             SettingsRow(
-                icon = androidx.compose.material.icons.Icons.Rounded.DeleteOutline,
-                title = "Recently deleted",
-                subtitle = "Kept for 30 days before permanent removal",
+                icon = Icons.Rounded.DeleteOutline,
+                title = stringResource(R.string.collection_trash_title),
+                subtitle = stringResource(R.string.collection_trash_subtitle),
                 onClick = onOpenTrash
             )
             SettingsRow(
                 icon = Icons.Rounded.Report,
-                title = "Spam & blocked",
-                subtitle = "Filtered senders and flagged messages",
+                title = stringResource(R.string.collection_spam_title),
+                subtitle = stringResource(R.string.collection_spam_subtitle),
                 iconTint = MaterialTheme.colorScheme.error,
                 onClick = onOpenSpam
             )
@@ -236,7 +247,7 @@ fun CategoryInboxScreen(
     viewModel: CategoryInboxViewModel = hiltViewModel()
 ) {
     val conversations by viewModel.conversations.collectAsStateWithLifecycle()
-    var confirmDeleteAll by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -251,7 +262,10 @@ fun CategoryInboxScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
             }
             Text(
                 text = viewModel.category.displayName,
@@ -260,9 +274,9 @@ fun CategoryInboxScreen(
                 modifier = Modifier.weight(1f)
             )
             if (viewModel.category == SmsCategory.PROMOTIONS && conversations.isNotEmpty()) {
-                androidx.compose.material3.TextButton(onClick = { confirmDeleteAll = true }) {
+                TextButton(onClick = { confirmDeleteAll = true }) {
                     Text(
-                        text = "Delete all",
+                        text = stringResource(R.string.action_delete_all),
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.labelLarge
                     )
@@ -274,8 +288,8 @@ fun CategoryInboxScreen(
         if (conversations.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Inbox,
-                title = "No messages here",
-                subtitle = "Messages classified as ${viewModel.category.displayName} will show up here."
+                title = stringResource(R.string.category_empty_title),
+                subtitle = stringResource(R.string.category_empty_subtitle, viewModel.category.displayName)
             )
         } else {
             LazyColumn(
@@ -298,10 +312,14 @@ fun CategoryInboxScreen(
     }
 
     if (confirmDeleteAll) {
-        com.sift.sms.ui.components.ConfirmActionDialog(
-            title = "Delete all promotional SMS?",
-            message = "This will permanently delete all ${conversations.size} promotional conversations and their messages.",
-            confirmLabel = "Delete all",
+        ConfirmActionDialog(
+            title = stringResource(R.string.inbox_delete_promos_title),
+            message = pluralStringResource(
+                R.plurals.inbox_delete_promos_message,
+                conversations.size,
+                conversations.size
+            ),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 confirmDeleteAll = false

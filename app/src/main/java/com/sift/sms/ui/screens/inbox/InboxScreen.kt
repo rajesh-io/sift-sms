@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MarkEmailRead
@@ -35,11 +34,13 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -54,7 +55,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,6 +67,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.Conversation
 import com.sift.sms.domain.model.SmsCategory
@@ -206,6 +212,7 @@ fun InboxScreen(
     viewModel: InboxViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var showOverflow by remember { mutableStateOf(false) }
@@ -220,363 +227,404 @@ fun InboxScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-    Column(
-        modifier = Modifier.fillMaxSize()
-    ) {
-        // Header or contextual bulk action bar
-        if (inSelectionMode) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = viewModel::clearSelection) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close selection")
-                }
-                Text(
-                    text = "${state.selectedThreadIds.size}",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = viewModel::markSelectedRead) {
-                    Icon(Icons.Rounded.MarkEmailRead, contentDescription = "Mark read")
-                }
-                IconButton(onClick = viewModel::archiveSelected) {
-                    Icon(Icons.Rounded.Archive, contentDescription = "Archive")
-                }
-                IconButton(onClick = { confirmDeleteSelected = true }) {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete",
-                        tint = MaterialTheme.colorScheme.error
+        Column(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            // Header or contextual bulk action bar
+            if (inSelectionMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = viewModel::clearSelection) {
+                        Icon(
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.action_close_selection)
+                        )
+                    }
+                    Text(
+                        text = "${state.selectedThreadIds.size}",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f)
                     )
+                    IconButton(onClick = viewModel::markSelectedRead) {
+                        Icon(
+                            Icons.Rounded.MarkEmailRead,
+                            contentDescription = stringResource(R.string.cd_mark_read)
+                        )
+                    }
+                    IconButton(onClick = viewModel::archiveSelected) {
+                        Icon(
+                            Icons.Rounded.Archive,
+                            contentDescription = stringResource(R.string.cd_archive)
+                        )
+                    }
+                    IconButton(onClick = { confirmDeleteSelected = true }) {
+                        Icon(
+                            Icons.Rounded.DeleteOutline,
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = SiftSpacing.md,
+                            end = 8.dp,
+                            top = SiftSpacing.md,
+                            bottom = SiftSpacing.xs
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.app_wordmark),
+                                style = MaterialTheme.typography.headlineLarge.copy(
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.width(3.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                        if (state.totalUnread > 0) {
+                            Text(
+                                text = pluralStringResource(
+                                    R.plurals.inbox_unread_count,
+                                    state.totalUnread,
+                                    state.totalUnread
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = SiftTheme.colors.mutedText
+                            )
+                        }
+                    }
+
+                    Box {
+                        IconButton(onClick = { showOverflow = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.MoreVert,
+                                contentDescription = stringResource(R.string.cd_more_options),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showOverflow,
+                            onDismissRequest = { showOverflow = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.inbox_menu_starred)) },
+                                leadingIcon = { Icon(Icons.Rounded.Star, null) },
+                                onClick = { showOverflow = false; onOpenStarred() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.inbox_menu_archived)) },
+                                leadingIcon = { Icon(Icons.Rounded.Archive, null) },
+                                onClick = { showOverflow = false; onOpenArchived() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.inbox_menu_trash)) },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
+                                onClick = { showOverflow = false; onOpenTrash() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.inbox_menu_spam)) },
+                                leadingIcon = { Icon(Icons.Rounded.Report, null) },
+                                onClick = { showOverflow = false; onOpenSpam() }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (state.isSyncing) R.string.inbox_menu_syncing
+                                            else R.string.inbox_menu_sync
+                                        )
+                                    )
+                                },
+                                leadingIcon = { Icon(Icons.Rounded.Sync, null) },
+                                onClick = { showOverflow = false; viewModel.syncNow() }
+                            )
+                        }
+                    }
                 }
             }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = SiftSpacing.md,
-                        end = 8.dp,
-                        top = SiftSpacing.md,
-                        bottom = SiftSpacing.xs
-                    ),
-                verticalAlignment = Alignment.CenterVertically
+
+            // Subtle banner if not default SMS app
+            AnimatedVisibility(
+                visible = !state.isDefaultSmsApp && !inSelectionMode,
+                enter = fadeIn(),
+                exit = fadeOut()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "sift",
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.width(3.dp))
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SiftSpacing.md, vertical = 6.dp)
+                        .clickable(onClick = onRequestDefaultSms),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Box(
                             modifier = Modifier
-                                .size(7.dp)
+                                .size(8.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary)
                         )
-                    }
-                    if (state.totalUnread > 0) {
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
-                            text = "${state.totalUnread} unread",
+                            text = stringResource(R.string.inbox_default_sms_banner),
                             style = MaterialTheme.typography.bodySmall,
-                            color = SiftTheme.colors.mutedText
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.action_enable),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
+            }
 
-                Box {
-                    IconButton(onClick = { showOverflow = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "More options",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showOverflow,
-                        onDismissRequest = { showOverflow = false }
+            // Category Filter Strip
+            CategoryFilterStrip(
+                selectedCategory = state.selectedCategory,
+                onSelectCategory = viewModel::selectCategory,
+                unreadByCategory = state.unreadByCategory,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+
+            // Bulk delete bar when viewing Promotions
+            AnimatedVisibility(
+                visible = !inSelectionMode &&
+                    state.selectedCategory == SmsCategory.PROMOTIONS &&
+                    state.conversations.isNotEmpty(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = SiftSpacing.md, vertical = 4.dp)
+                        .clickable { confirmDeletePromos = true },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.08f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        DropdownMenuItem(
-                            text = { Text("Starred messages") },
-                            leadingIcon = { Icon(Icons.Rounded.Star, null) },
-                            onClick = { showOverflow = false; onOpenStarred() }
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp)
                         )
-                        DropdownMenuItem(
-                            text = { Text("Archived") },
-                            leadingIcon = { Icon(Icons.Rounded.Archive, null) },
-                            onClick = { showOverflow = false; onOpenArchived() }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.promo_conversation_count,
+                                state.conversations.size,
+                                state.conversations.size
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
                         )
-                        DropdownMenuItem(
-                            text = { Text("Recently deleted") },
-                            leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
-                            onClick = { showOverflow = false; onOpenTrash() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Spam & blocked") },
-                            leadingIcon = { Icon(Icons.Rounded.Report, null) },
-                            onClick = { showOverflow = false; onOpenSpam() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(if (state.isSyncing) "Syncing..." else "Sync messages") },
-                            leadingIcon = { Icon(Icons.Rounded.Sync, null) },
-                            onClick = { showOverflow = false; viewModel.syncNow() }
+                        Text(
+                            text = stringResource(R.string.action_delete_all),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
-        }
 
-        // Subtle banner if not default SMS app
-        AnimatedVisibility(
-            visible = !state.isDefaultSmsApp && !inSelectionMode,
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SiftSpacing.md, vertical = 6.dp)
-                    .clickable(onClick = onRequestDefaultSms),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Set Sift as default SMS app for full features",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "Enable",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+            Spacer(modifier = Modifier.height(4.dp))
+
+            when {
+                state.isLoading -> LoadingSkeletonList()
+                state.conversations.isEmpty() -> {
+                    val selectedCat = state.selectedCategory
+                    EmptyStateView(
+                        icon = Icons.Rounded.Inbox,
+                        title = if (selectedCat == null) {
+                            stringResource(R.string.inbox_empty_title)
+                        } else {
+                            stringResource(R.string.inbox_empty_category_title, selectedCat.displayName)
+                        },
+                        subtitle = stringResource(
+                            if (selectedCat == null) R.string.inbox_empty_subtitle
+                            else R.string.inbox_empty_category_subtitle
+                        ),
+                        actionLabel = stringResource(
+                            if (selectedCat == null) R.string.inbox_empty_action_samples
+                            else R.string.inbox_empty_action_show_all
+                        ),
+                        onAction = {
+                            if (selectedCat == null) viewModel.loadSampleMessages()
+                            else viewModel.selectCategory(null)
+                        }
                     )
                 }
-            }
-        }
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 96.dp)
+                    ) {
+                        items(
+                            items = state.conversations,
+                            key = { it.threadId }
+                        ) { conversation ->
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    when (value) {
+                                        SwipeToDismissBoxValue.StartToEnd -> {
+                                            viewModel.archiveConversation(conversation.threadId)
+                                            scope.launch {
+                                                val result = snackbarHostState.showSnackbar(
+                                                    message = context.getString(
+                                                        R.string.inbox_archived_snackbar,
+                                                        conversation.displayName
+                                                    ),
+                                                    actionLabel = context.getString(R.string.action_undo)
+                                                )
+                                                if (result == SnackbarResult.ActionPerformed) {
+                                                    viewModel.restoreConversation(conversation.threadId)
+                                                }
+                                            }
+                                            true
+                                        }
+                                        SwipeToDismissBoxValue.EndToStart -> {
+                                            pendingDeleteSingle = conversation
+                                            false
+                                        }
+                                        SwipeToDismissBoxValue.Settled -> false
+                                    }
+                                }
+                            )
 
-        // Category Filter Strip
-        CategoryFilterStrip(
-            selectedCategory = state.selectedCategory,
-            onSelectCategory = viewModel::selectCategory,
-            unreadByCategory = state.unreadByCategory,
-            modifier = Modifier.padding(vertical = 8.dp)
-        )
-
-        // Bulk delete bar when viewing Promotions
-        AnimatedVisibility(
-            visible = !inSelectionMode &&
-                state.selectedCategory == SmsCategory.PROMOTIONS &&
-                state.conversations.isNotEmpty(),
-            enter = fadeIn(),
-            exit = fadeOut()
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = SiftSpacing.md, vertical = 4.dp)
-                    .clickable { confirmDeletePromos = true },
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.error.copy(alpha = 0.08f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "${state.conversations.size} promotional conversation(s)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "Delete all",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        when {
-            state.isLoading -> LoadingSkeletonList()
-            state.conversations.isEmpty() -> {
-                EmptyStateView(
-                    icon = Icons.Rounded.Inbox,
-                    title = if (state.selectedCategory == null) "Your inbox is clear" else "No ${state.selectedCategory?.displayName?.lowercase()} messages",
-                    subtitle = if (state.selectedCategory == null) {
-                        "New messages will appear here, sorted automatically on your device."
-                    } else {
-                        "Try switching to another category or All messages."
-                    },
-                    actionLabel = if (state.selectedCategory == null) "Load sample messages" else "Show all",
-                    onAction = {
-                        if (state.selectedCategory == null) viewModel.loadSampleMessages()
-                        else viewModel.selectCategory(null)
-                    }
-                )
-            }
-            else -> {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 96.dp)
-                ) {
-                    items(
-                        items = state.conversations,
-                        key = { it.threadId }
-                    ) { conversation ->
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { value ->
-                                when (value) {
-                                    SwipeToDismissBoxValue.StartToEnd -> {
-                                        viewModel.archiveConversation(conversation.threadId)
-                                        scope.launch {
-                                            val result = snackbarHostState.showSnackbar(
-                                                message = "Archived ${conversation.displayName}",
-                                                actionLabel = "Undo"
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = !inSelectionMode,
+                                enableDismissFromEndToStart = !inSelectionMode,
+                                backgroundContent = {
+                                    val direction = dismissState.dismissDirection
+                                    val bgColor = when (direction) {
+                                        SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                        SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                                        SwipeToDismissBoxValue.Settled -> MaterialTheme.colorScheme.background
+                                    }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(bgColor)
+                                            .padding(horizontal = SiftSpacing.lg),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                            Arrangement.Start
+                                        } else {
+                                            Arrangement.End
+                                        }
+                                    ) {
+                                        if (direction == SwipeToDismissBoxValue.StartToEnd) {
+                                            Icon(
+                                                Icons.Rounded.Archive,
+                                                contentDescription = stringResource(R.string.cd_archive),
+                                                tint = MaterialTheme.colorScheme.onSurface
                                             )
-                                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                                                viewModel.restoreConversation(conversation.threadId)
+                                        } else if (direction == SwipeToDismissBoxValue.EndToStart) {
+                                            Icon(
+                                                Icons.Rounded.DeleteOutline,
+                                                contentDescription = stringResource(R.string.action_delete),
+                                                tint = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                            ) {
+                                Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+                                    ConversationRow(
+                                        conversation = conversation,
+                                        isSelected = conversation.threadId in state.selectedThreadIds,
+                                        showCategoryTag = state.selectedCategory == null,
+                                        onClick = {
+                                            if (inSelectionMode) {
+                                                viewModel.toggleSelection(conversation.threadId)
+                                            } else {
+                                                onOpenConversation(conversation.threadId)
+                                            }
+                                        },
+                                        onLongClick = { viewModel.toggleSelection(conversation.threadId) },
+                                        onCopyOtp = { otp ->
+                                            clipboard.setText(AnnotatedString(otp))
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    context.getString(R.string.inbox_otp_copied_snackbar, otp)
+                                                )
                                             }
                                         }
-                                        true
-                                    }
-                                    SwipeToDismissBoxValue.EndToStart -> {
-                                        pendingDeleteSingle = conversation
-                                        false
-                                    }
-                                    SwipeToDismissBoxValue.Settled -> false
+                                    )
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 74.dp, end = SiftSpacing.md),
+                                        thickness = 0.5.dp,
+                                        color = SiftTheme.colors.hairline
+                                    )
                                 }
-                            }
-                        )
-
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromStartToEnd = !inSelectionMode,
-                            enableDismissFromEndToStart = !inSelectionMode,
-                            backgroundContent = {
-                                val direction = dismissState.dismissDirection
-                                val bgColor = when (direction) {
-                                    SwipeToDismissBoxValue.StartToEnd -> MaterialTheme.colorScheme.surfaceContainerHigh
-                                    SwipeToDismissBoxValue.EndToStart -> MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
-                                    SwipeToDismissBoxValue.Settled -> MaterialTheme.colorScheme.background
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(bgColor)
-                                        .padding(horizontal = SiftSpacing.lg),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = if (direction == SwipeToDismissBoxValue.StartToEnd) {
-                                        Arrangement.Start
-                                    } else {
-                                        Arrangement.End
-                                    }
-                                ) {
-                                    if (direction == SwipeToDismissBoxValue.StartToEnd) {
-                                        Icon(
-                                            Icons.Rounded.Archive,
-                                            contentDescription = "Archive",
-                                            tint = MaterialTheme.colorScheme.onSurface
-                                        )
-                                    } else if (direction == SwipeToDismissBoxValue.EndToStart) {
-                                        Icon(
-                                            Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Delete",
-                                            tint = MaterialTheme.colorScheme.error
-                                        )
-                                    }
-                                }
-                            }
-                        ) {
-                            Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
-                                ConversationRow(
-                                    conversation = conversation,
-                                    isSelected = conversation.threadId in state.selectedThreadIds,
-                                    showCategoryTag = state.selectedCategory == null,
-                                    onClick = {
-                                        if (inSelectionMode) {
-                                            viewModel.toggleSelection(conversation.threadId)
-                                        } else {
-                                            onOpenConversation(conversation.threadId)
-                                        }
-                                    },
-                                    onLongClick = { viewModel.toggleSelection(conversation.threadId) },
-                                    onCopyOtp = { otp ->
-                                        clipboard.setText(AnnotatedString(otp))
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("OTP $otp copied")
-                                        }
-                                    }
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 74.dp, end = SiftSpacing.md),
-                                    thickness = 0.5.dp,
-                                    color = SiftTheme.colors.hairline
-                                )
                             }
                         }
                     }
                 }
             }
         }
-    }
 
-    if (!inSelectionMode) {
-        androidx.compose.material3.FloatingActionButton(
-            onClick = onNewMessage,
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = androidx.compose.ui.graphics.Color.White,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 18.dp, bottom = 18.dp)
-                .size(56.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Edit,
-                contentDescription = "New message",
-                modifier = Modifier.size(24.dp)
-            )
+        if (!inSelectionMode) {
+            FloatingActionButton(
+                onClick = onNewMessage,
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = Color.White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 18.dp, bottom = 18.dp)
+                    .size(56.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = stringResource(R.string.inbox_new_message_cd),
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
-    } // end Box
 
     if (confirmDeleteSelected) {
         ConfirmActionDialog(
-            title = "Move ${state.selectedThreadIds.size} conversation(s) to Trash?",
-            message = "They will stay in Recently deleted for 30 days before permanent removal.",
-            confirmLabel = "Move to Trash",
+            title = pluralStringResource(
+                R.plurals.inbox_delete_selected_title,
+                state.selectedThreadIds.size,
+                state.selectedThreadIds.size
+            ),
+            message = stringResource(R.string.inbox_delete_selected_message),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 confirmDeleteSelected = false
@@ -588,9 +636,9 @@ fun InboxScreen(
 
     pendingDeleteSingle?.let { target ->
         ConfirmActionDialog(
-            title = "Move conversation to Trash?",
-            message = "Messages with ${target.displayName} will stay in Recently deleted for 30 days.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.inbox_delete_single_title),
+            message = stringResource(R.string.inbox_delete_single_message, target.displayName),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 pendingDeleteSingle = null
@@ -602,15 +650,25 @@ fun InboxScreen(
 
     if (confirmDeletePromos) {
         ConfirmActionDialog(
-            title = "Move all promotional SMS to Trash?",
-            message = "All ${state.conversations.size} promotional conversations will move to Recently deleted for 30 days.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.inbox_delete_promos_title),
+            message = pluralStringResource(
+                R.plurals.inbox_delete_promos_message,
+                state.conversations.size,
+                state.conversations.size
+            ),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 confirmDeletePromos = false
                 viewModel.deleteAllPromotions { deleted ->
                     scope.launch {
-                        snackbarHostState.showSnackbar("Moved $deleted promotional conversation(s) to Trash")
+                        snackbarHostState.showSnackbar(
+                            context.resources.getQuantityString(
+                                R.plurals.inbox_deleted_promos_snackbar,
+                                deleted,
+                                deleted
+                            )
+                        )
                     }
                 }
             },

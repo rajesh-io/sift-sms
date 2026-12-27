@@ -1,8 +1,12 @@
 package com.sift.sms.ui.screens.settings
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
@@ -28,14 +33,17 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,16 +52,23 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.sift.sms.BuildConfig
+import com.sift.sms.R
+import com.sift.sms.data.backup.BackupCrypto
+import com.sift.sms.data.backup.BackupStats
 import com.sift.sms.data.local.PreferencesDataSource
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.AppPreferences
+import com.sift.sms.domain.model.ColorPaletteTheme
 import com.sift.sms.domain.model.NotificationPrivacy
 import com.sift.sms.domain.model.SimInfo
 import com.sift.sms.domain.model.ThemeMode
@@ -63,11 +78,15 @@ import com.sift.sms.ui.components.SettingsRow
 import com.sift.sms.ui.components.SettingsSectionHeader
 import com.sift.sms.ui.theme.SiftSpacing
 import com.sift.sms.ui.theme.SiftTheme
+import com.sift.sms.ui.theme.paletteSwatchColor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -87,7 +106,7 @@ class SettingsViewModel @Inject constructor(
         prefsDataSource.setThemeMode(mode)
     }
 
-    fun setColorPalette(palette: com.sift.sms.domain.model.ColorPaletteTheme) = viewModelScope.launch {
+    fun setColorPalette(palette: ColorPaletteTheme) = viewModelScope.launch {
         prefsDataSource.setColorPalette(palette)
     }
 
@@ -126,7 +145,7 @@ class SettingsViewModel @Inject constructor(
 
     fun exportEncryptedBackup(
         passphrase: String,
-        onResult: (Result<Pair<String, com.sift.sms.data.backup.BackupStats>>) -> Unit
+        onResult: (Result<Pair<String, BackupStats>>) -> Unit
     ) = viewModelScope.launch {
         onResult(runCatching { repository.exportEncryptedBackup(BuildConfig.VERSION_NAME, passphrase) })
     }
@@ -134,7 +153,7 @@ class SettingsViewModel @Inject constructor(
     fun importEncryptedBackup(
         encryptedContent: String,
         passphrase: String,
-        onResult: (Result<com.sift.sms.data.backup.BackupStats>) -> Unit
+        onResult: (Result<BackupStats>) -> Unit
     ) = viewModelScope.launch {
         onResult(runCatching { repository.importEncryptedBackup(encryptedContent, passphrase) })
     }
@@ -149,7 +168,7 @@ fun SettingsScreen(
 ) {
     val prefs by viewModel.preferences.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val context = LocalContext.current
     val isDefault = viewModel.roleHelper.isDefaultSmsApp()
 
     var showThemeSheet by remember { mutableStateOf(false) }
@@ -166,8 +185,8 @@ fun SettingsScreen(
     var importPassphrase by remember { mutableStateOf("") }
     var importPassphraseError by remember { mutableStateOf<String?>(null) }
 
-    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
     ) { uri ->
         val passphrase = pendingExportPassphrase
         pendingExportPassphrase = null
@@ -183,28 +202,42 @@ fun SettingsScreen(
                         onSuccess = {
                             scope.launch {
                                 snackbarHostState.showSnackbar(
-                                    "Encrypted backup saved (${stats.conversationsCount} chats, ${stats.messagesCount} messages)"
+                                    context.getString(
+                                        R.string.settings_export_success_snackbar,
+                                        stats.conversationsCount,
+                                        stats.messagesCount
+                                    )
                                 )
                             }
                         },
                         onFailure = { err ->
                             scope.launch {
-                                snackbarHostState.showSnackbar("Export failed: ${err.localizedMessage}")
+                                snackbarHostState.showSnackbar(
+                                    context.getString(
+                                        R.string.settings_export_failed_snackbar,
+                                        err.localizedMessage.orEmpty()
+                                    )
+                                )
                             }
                         }
                     )
                 },
                 onFailure = { err ->
                     scope.launch {
-                        snackbarHostState.showSnackbar("Export failed: ${err.localizedMessage}")
+                        snackbarHostState.showSnackbar(
+                            context.getString(
+                                R.string.settings_export_failed_snackbar,
+                                err.localizedMessage.orEmpty()
+                            )
+                        )
                     }
                 }
             )
         }
     }
 
-    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         val raw = runCatching {
@@ -213,16 +246,22 @@ fun SettingsScreen(
             }
         }.getOrNull()
         if (raw.isNullOrBlank()) {
-            scope.launch { snackbarHostState.showSnackbar("Could not read backup file") }
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.settings_import_read_error)
+                )
+            }
             return@rememberLauncherForActivityResult
         }
-        if (com.sift.sms.data.backup.BackupCrypto.isEncryptedBackup(raw)) {
+        if (BackupCrypto.isEncryptedBackup(raw)) {
             importPassphrase = ""
             importPassphraseError = null
             pendingImportEncryptedContent = raw
         } else {
             scope.launch {
-                snackbarHostState.showSnackbar("Only encrypted Sift backup files are supported.")
+                snackbarHostState.showSnackbar(
+                    context.getString(R.string.settings_import_unencrypted_error)
+                )
             }
         }
     }
@@ -240,7 +279,7 @@ fun SettingsScreen(
                     .padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.md)
             ) {
                 Text(
-                    text = "Settings",
+                    text = stringResource(R.string.settings_title),
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -249,24 +288,24 @@ fun SettingsScreen(
 
         // Appearance
         item {
-            SettingsSectionHeader(title = "Appearance")
+            SettingsSectionHeader(title = stringResource(R.string.settings_section_appearance))
             SettingsRow(
                 icon = Icons.Rounded.DarkMode,
-                title = "Theme mode",
+                title = stringResource(R.string.settings_theme_mode_title),
                 subtitle = prefs.themeMode.label,
                 onClick = { showThemeSheet = true }
             )
             SettingsRow(
                 icon = Icons.Rounded.Palette,
-                title = "Color palette",
+                title = stringResource(R.string.settings_color_palette_title),
                 subtitle = prefs.colorPalette.label,
                 onClick = { showPaletteSheet = true }
             )
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SettingsRow(
                     icon = Icons.Rounded.Palette,
-                    title = "Dynamic color",
-                    subtitle = "Match wallpaper colors (Material You)",
+                    title = stringResource(R.string.settings_dynamic_color_title),
+                    subtitle = stringResource(R.string.settings_dynamic_color_subtitle),
                     trailing = {
                         Switch(
                             checked = prefs.useDynamicColor,
@@ -279,11 +318,11 @@ fun SettingsScreen(
 
         // Notifications
         item {
-            SettingsSectionHeader(title = "Notifications")
+            SettingsSectionHeader(title = stringResource(R.string.settings_section_notifications))
             SettingsRow(
                 icon = Icons.Rounded.Notifications,
-                title = "Incoming notifications",
-                subtitle = "Alerts for personal, OTP, and finance messages",
+                title = stringResource(R.string.settings_notifications_title),
+                subtitle = stringResource(R.string.settings_notifications_subtitle),
                 trailing = {
                     Switch(
                         checked = prefs.notificationsEnabled,
@@ -293,8 +332,8 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Rounded.LocalOffer,
-                title = "Promotional alerts",
-                subtitle = "Keep offers quiet by default",
+                title = stringResource(R.string.settings_promo_notifications_title),
+                subtitle = stringResource(R.string.settings_promo_notifications_subtitle),
                 trailing = {
                     Switch(
                         checked = prefs.promoNotificationsEnabled,
@@ -304,7 +343,7 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Rounded.PrivacyTip,
-                title = "Preview privacy",
+                title = stringResource(R.string.settings_preview_privacy_title),
                 subtitle = prefs.notificationPrivacy.label,
                 onClick = { showPrivacySheet = true }
             )
@@ -312,39 +351,48 @@ fun SettingsScreen(
 
         // Messaging
         item {
-            SettingsSectionHeader(title = "Messaging")
+            SettingsSectionHeader(title = stringResource(R.string.settings_section_messaging))
             SettingsRow(
                 icon = Icons.Rounded.Sms,
-                title = "Default SMS app",
-                subtitle = if (isDefault) "Sift is your default SMS app" else "Tap to set Sift as default",
+                title = stringResource(R.string.settings_default_sms_title),
+                subtitle = stringResource(
+                    if (isDefault) R.string.settings_default_sms_active
+                    else R.string.settings_default_sms_inactive
+                ),
                 iconTint = if (isDefault) SiftTheme.colors.success else MaterialTheme.colorScheme.primary,
                 onClick = { if (!isDefault) onRequestDefaultSms() }
             )
             if (viewModel.activeSims.size > 1) {
                 val activeLabel = viewModel.activeSims
                     .firstOrNull { it.subscriptionId == prefs.defaultSimId }
-                    ?.displayName ?: "Ask every time"
+                    ?.displayName ?: stringResource(R.string.settings_default_sim_ask)
                 SettingsRow(
                     icon = Icons.Rounded.SimCard,
-                    title = "Default SIM",
+                    title = stringResource(R.string.settings_default_sim_title),
                     subtitle = activeLabel,
                     onClick = { showSimSheet = true }
                 )
             }
             SettingsRow(
                 icon = Icons.Rounded.Block,
-                title = "Blocked senders",
-                subtitle = "Manage silenced numbers",
+                title = stringResource(R.string.settings_blocked_title),
+                subtitle = stringResource(R.string.settings_blocked_subtitle),
                 onClick = onOpenBlockedSenders
             )
             SettingsRow(
                 icon = Icons.Rounded.Sync,
-                title = "Full inbox resync",
-                subtitle = "Re-import messages from Android SMS provider",
+                title = stringResource(R.string.settings_resync_title),
+                subtitle = stringResource(R.string.settings_resync_subtitle),
                 onClick = {
                     viewModel.syncNow { threads ->
                         scope.launch {
-                            snackbarHostState.showSnackbar("Synced $threads conversations")
+                            snackbarHostState.showSnackbar(
+                                context.resources.getQuantityString(
+                                    R.plurals.settings_resync_snackbar,
+                                    threads,
+                                    threads
+                                )
+                            )
                         }
                     }
                 }
@@ -353,11 +401,11 @@ fun SettingsScreen(
 
         // Backup & Data
         item {
-            SettingsSectionHeader(title = "Backup & Data")
+            SettingsSectionHeader(title = stringResource(R.string.settings_section_backup))
             SettingsRow(
                 icon = Icons.Rounded.Shield,
-                title = "Export encrypted backup",
-                subtitle = "AES-256-GCM passphrase-protected file",
+                title = stringResource(R.string.settings_export_backup_title),
+                subtitle = stringResource(R.string.settings_export_backup_subtitle),
                 onClick = {
                     exportPassphrase = ""
                     exportConfirmPassphrase = ""
@@ -367,8 +415,8 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Rounded.Sync,
-                title = "Import backup",
-                subtitle = "Decrypt & restore an encrypted Sift backup",
+                title = stringResource(R.string.settings_import_backup_title),
+                subtitle = stringResource(R.string.settings_import_backup_subtitle),
                 onClick = {
                     importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"))
                 }
@@ -377,27 +425,31 @@ fun SettingsScreen(
 
         // Privacy & Security
         item {
-            SettingsSectionHeader(title = "Privacy & Security")
+            SettingsSectionHeader(title = stringResource(R.string.settings_section_privacy))
             SettingsRow(
                 icon = Icons.Rounded.Fingerprint,
-                title = "Biometric app lock",
-                subtitle = "Require fingerprint, face, or device PIN to open Sift",
+                title = stringResource(R.string.settings_biometric_title),
+                subtitle = stringResource(R.string.settings_biometric_subtitle),
                 trailing = {
                     Switch(
                         checked = prefs.biometricLockEnabled,
                         onCheckedChange = { enable ->
                             if (enable) {
-                                val bm = androidx.biometric.BiometricManager.from(context)
-                                val auth = androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                                    androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-                                if (bm.canAuthenticate(auth) == androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS) {
+                                val bm = BiometricManager.from(context)
+                                val auth = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                                if (bm.canAuthenticate(auth) == BiometricManager.BIOMETRIC_SUCCESS) {
                                     viewModel.setBiometricLock(true)
                                     scope.launch {
-                                        snackbarHostState.showSnackbar("Biometric lock enabled. Sift will lock when you leave the app.")
+                                        snackbarHostState.showSnackbar(
+                                            context.getString(R.string.settings_biometric_enabled_snackbar)
+                                        )
                                     }
                                 } else {
                                     scope.launch {
-                                        snackbarHostState.showSnackbar("Set up a fingerprint, face unlock, or screen lock in Android Settings first.")
+                                        snackbarHostState.showSnackbar(
+                                            context.getString(R.string.settings_biometric_unavailable_snackbar)
+                                        )
                                     }
                                 }
                             } else {
@@ -409,8 +461,8 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Rounded.PrivacyTip,
-                title = "Warn before copying links",
-                subtitle = "Show a safety prompt when copying URLs from SMS",
+                title = stringResource(R.string.settings_link_warning_title),
+                subtitle = stringResource(R.string.settings_link_warning_subtitle),
                 trailing = {
                     Switch(
                         checked = prefs.linkCopyWarningEnabled,
@@ -420,8 +472,8 @@ fun SettingsScreen(
             )
             SettingsRow(
                 icon = Icons.Rounded.Shield,
-                title = "Privacy promise",
-                subtitle = "Private by architecture, not just by policy",
+                title = stringResource(R.string.settings_privacy_promise_title),
+                subtitle = stringResource(R.string.settings_privacy_promise_subtitle),
                 iconTint = SiftTheme.colors.success,
                 onClick = { showPrivacyDashboard = true }
             )
@@ -429,11 +481,11 @@ fun SettingsScreen(
 
         // About
         item {
-            SettingsSectionHeader(title = "About")
+            SettingsSectionHeader(title = stringResource(R.string.settings_section_about))
             SettingsRow(
                 icon = Icons.Rounded.Info,
-                title = "Sift SMS Organizer",
-                subtitle = "Version ${BuildConfig.VERSION_NAME} • Built offline-first"
+                title = stringResource(R.string.app_full_name),
+                subtitle = stringResource(R.string.settings_about_subtitle, BuildConfig.VERSION_NAME)
             )
         }
     }
@@ -442,7 +494,7 @@ fun SettingsScreen(
         ModalBottomSheet(onDismissRequest = { showThemeSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Theme mode",
+                    text = stringResource(R.string.settings_theme_mode_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
@@ -477,16 +529,12 @@ fun SettingsScreen(
         ModalBottomSheet(onDismissRequest = { showPaletteSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Color palette",
+                    text = stringResource(R.string.settings_color_palette_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
-                com.sift.sms.domain.model.ColorPaletteTheme.entries.forEach { palette ->
-                    val swatch = when (palette) {
-                        com.sift.sms.domain.model.ColorPaletteTheme.SIFT -> androidx.compose.ui.graphics.Color(0xFFD94126)
-                        com.sift.sms.domain.model.ColorPaletteTheme.OCEAN -> androidx.compose.ui.graphics.Color(0xFF1E62B0)
-                        com.sift.sms.domain.model.ColorPaletteTheme.FOREST -> androidx.compose.ui.graphics.Color(0xFF1F6E4A)
-                    }
+                ColorPaletteTheme.entries.forEach { palette ->
+                    val swatch = paletteSwatchColor(palette)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -498,11 +546,11 @@ fun SettingsScreen(
                             .padding(horizontal = SiftSpacing.md, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        androidx.compose.foundation.layout.Box(
+                        Box(
                             modifier = Modifier
                                 .height(24.dp)
                                 .width(24.dp)
-                                .background(swatch, androidx.compose.foundation.shape.CircleShape)
+                                .background(swatch, CircleShape)
                         )
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -531,7 +579,7 @@ fun SettingsScreen(
         ModalBottomSheet(onDismissRequest = { showPrivacySheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Notification preview",
+                    text = stringResource(R.string.settings_notification_preview_sheet_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
@@ -572,7 +620,7 @@ fun SettingsScreen(
         ModalBottomSheet(onDismissRequest = { showSimSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Default SIM",
+                    text = stringResource(R.string.settings_default_sim_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
@@ -620,11 +668,14 @@ fun SettingsScreen(
                         tint = SiftTheme.colors.success
                     )
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text("Privacy promise", style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        stringResource(R.string.settings_privacy_promise_title),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "Private by architecture, not just by policy.",
+                    text = stringResource(R.string.settings_privacy_promise_subtitle),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -636,63 +687,84 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(SiftSpacing.md)) {
                         PrivacyPromiseItem(
-                            title = "Offline only",
-                            detail = "Sift does not request the INTERNET permission. Android itself prevents any data from leaving your phone."
+                            title = stringResource(R.string.privacy_promise_item_offline_title),
+                            detail = stringResource(R.string.privacy_promise_item_offline_detail)
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
-                        PrivacyPromiseItem(
-                            title = "100% on-device intelligence",
-                            detail = "Categories, OTP detection, and travel reminders run locally with deterministic rules—no remote AI."
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            thickness = 0.5.dp,
+                            color = SiftTheme.colors.hairline
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
                         PrivacyPromiseItem(
-                            title = "No silent cloud backups",
-                            detail = "allowBackup is disabled. You decide when to export or import a local backup file."
+                            title = stringResource(R.string.privacy_promise_item_local_title),
+                            detail = stringResource(R.string.privacy_promise_item_local_detail)
                         )
-                        HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp), thickness = 0.5.dp, color = SiftTheme.colors.hairline)
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            thickness = 0.5.dp,
+                            color = SiftTheme.colors.hairline
+                        )
                         PrivacyPromiseItem(
-                            title = "Zero ads, trackers, or accounts",
-                            detail = "No analytics SDKs, no ad networks, and no sign-in required."
+                            title = stringResource(R.string.privacy_promise_item_backups_title),
+                            detail = stringResource(R.string.privacy_promise_item_backups_detail)
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 12.dp),
+                            thickness = 0.5.dp,
+                            color = SiftTheme.colors.hairline
+                        )
+                        PrivacyPromiseItem(
+                            title = stringResource(R.string.privacy_promise_item_clean_title),
+                            detail = stringResource(R.string.privacy_promise_item_clean_detail)
                         )
                     }
                 }
             }
         }
     }
+
     if (showExportPassphraseDialog) {
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { showExportPassphraseDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Encrypt backup", style = MaterialTheme.typography.titleLarge) },
+            title = {
+                Text(
+                    stringResource(R.string.settings_export_dialog_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
             text = {
                 Column {
                     Text(
-                        text = "Choose a passphrase (at least ${com.sift.sms.data.backup.BackupCrypto.MIN_PASSPHRASE_LENGTH} characters). Your backup is encrypted with AES-256-GCM and cannot be read or recovered without it.",
+                        text = stringResource(
+                            R.string.settings_export_dialog_body,
+                            BackupCrypto.MIN_PASSPHRASE_LENGTH
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    androidx.compose.material3.OutlinedTextField(
+                    OutlinedTextField(
                         value = exportPassphrase,
                         onValueChange = {
                             exportPassphrase = it
                             exportPassphraseError = null
                         },
-                        label = { Text("Passphrase") },
+                        label = { Text(stringResource(R.string.settings_passphrase_label)) },
                         singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    androidx.compose.material3.OutlinedTextField(
+                    OutlinedTextField(
                         value = exportConfirmPassphrase,
                         onValueChange = {
                             exportConfirmPassphrase = it
                             exportPassphraseError = null
                         },
-                        label = { Text("Confirm passphrase") },
+                        label = { Text(stringResource(R.string.settings_confirm_passphrase_label)) },
                         singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!exportPassphraseError.isNullOrBlank()) {
@@ -706,54 +778,69 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     when {
-                        exportPassphrase.length < com.sift.sms.data.backup.BackupCrypto.MIN_PASSPHRASE_LENGTH ->
-                            exportPassphraseError = "Use at least ${com.sift.sms.data.backup.BackupCrypto.MIN_PASSPHRASE_LENGTH} characters."
+                        exportPassphrase.length < BackupCrypto.MIN_PASSPHRASE_LENGTH ->
+                            exportPassphraseError = context.getString(
+                                R.string.settings_passphrase_short_error,
+                                BackupCrypto.MIN_PASSPHRASE_LENGTH
+                            )
                         exportPassphrase != exportConfirmPassphrase ->
-                            exportPassphraseError = "Passphrases do not match."
+                            exportPassphraseError = context.getString(
+                                R.string.settings_passphrase_mismatch_error
+                            )
                         else -> {
                             pendingExportPassphrase = exportPassphrase
                             showExportPassphraseDialog = false
-                            val date = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
-                                .format(java.util.Date())
+                            val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                             exportLauncher.launch("sift-sms-encrypted-$date.json")
                         }
                     }
                 }) {
-                    Text("Continue", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(R.string.action_continue),
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { showExportPassphraseDialog = false }) {
-                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { showExportPassphraseDialog = false }) {
+                    Text(
+                        stringResource(R.string.action_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )
     }
 
     pendingImportEncryptedContent?.let { encryptedContent ->
-        androidx.compose.material3.AlertDialog(
+        AlertDialog(
             onDismissRequest = { pendingImportEncryptedContent = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Decrypt backup", style = MaterialTheme.typography.titleLarge) },
+            title = {
+                Text(
+                    stringResource(R.string.settings_import_dialog_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
             text = {
                 Column {
                     Text(
-                        text = "Enter the passphrase used when this encrypted backup was created.",
+                        text = stringResource(R.string.settings_import_dialog_body),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    androidx.compose.material3.OutlinedTextField(
+                    OutlinedTextField(
                         value = importPassphrase,
                         onValueChange = {
                             importPassphrase = it
                             importPassphraseError = null
                         },
-                        label = { Text("Passphrase") },
+                        label = { Text(stringResource(R.string.settings_passphrase_label)) },
                         singleLine = true,
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        visualTransformation = PasswordVisualTransformation(),
                         modifier = Modifier.fillMaxWidth()
                     )
                     if (!importPassphraseError.isNullOrBlank()) {
@@ -767,9 +854,11 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     if (importPassphrase.isEmpty()) {
-                        importPassphraseError = "Enter your passphrase."
+                        importPassphraseError = context.getString(
+                            R.string.settings_passphrase_required_error
+                        )
                         return@TextButton
                     }
                     viewModel.importEncryptedBackup(encryptedContent, importPassphrase) { result ->
@@ -778,23 +867,33 @@ fun SettingsScreen(
                                 pendingImportEncryptedContent = null
                                 scope.launch {
                                     snackbarHostState.showSnackbar(
-                                        "Decrypted & imported ${stats.messagesCount} new messages (${stats.conversationsCount} chats)"
+                                        context.getString(
+                                            R.string.settings_import_success_snackbar,
+                                            stats.messagesCount,
+                                            stats.conversationsCount
+                                        )
                                     )
                                 }
                             },
                             onFailure = { err ->
                                 importPassphraseError = err.localizedMessage
-                                    ?: "Incorrect passphrase or corrupted backup file."
+                                    ?: context.getString(R.string.settings_decrypt_error_fallback)
                             }
                         )
                     }
                 }) {
-                    Text("Decrypt & Import", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(R.string.settings_decrypt_import_action),
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             },
             dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { pendingImportEncryptedContent = null }) {
-                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { pendingImportEncryptedContent = null }) {
+                    Text(
+                        stringResource(R.string.action_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )

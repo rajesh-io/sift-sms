@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.sift.sms.R
 import com.sift.sms.domain.model.Conversation
 import com.sift.sms.domain.model.MessageDirection
 import com.sift.sms.domain.model.SmsCategory
@@ -66,7 +68,7 @@ import kotlin.math.abs
 fun categoryIcon(category: SmsCategory): ImageVector = when (category) {
     SmsCategory.PERSONAL -> Icons.Rounded.Person
     SmsCategory.TRANSACTIONS -> Icons.Rounded.AccountBalance
-    SmsCategory.TRAVEL -> androidx.compose.material.icons.Icons.Rounded.Luggage
+    SmsCategory.TRAVEL -> Icons.Rounded.Luggage
     SmsCategory.OTP -> Icons.Rounded.Password
     SmsCategory.PROMOTIONS -> Icons.Rounded.LocalOffer
     SmsCategory.OTHER -> Icons.Rounded.Forum
@@ -102,7 +104,7 @@ fun ContactAvatar(
             isSelected -> {
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Selected",
+                    contentDescription = stringResource(R.string.cd_selected),
                     tint = Color.White,
                     modifier = Modifier.size(size * 0.56f)
                 )
@@ -243,9 +245,13 @@ fun ConversationRow(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val previewPrefix = if (conversation.lastDirection == MessageDirection.OUTGOING) "You: " else ""
+                val snippetText = conversation.snippet.replace('\n', ' ')
                 Text(
-                    text = previewPrefix + conversation.snippet.replace('\n', ' '),
+                    text = if (conversation.lastDirection == MessageDirection.OUTGOING) {
+                        stringResource(R.string.label_you_prefix, snippetText)
+                    } else {
+                        snippetText
+                    },
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontWeight = if (isUnread) FontWeight.Medium else FontWeight.Normal
                     ),
@@ -264,7 +270,7 @@ fun ConversationRow(
                 if (conversation.hasStarred) {
                     Icon(
                         imageVector = Icons.Rounded.Star,
-                        contentDescription = "Starred",
+                        contentDescription = stringResource(R.string.cd_starred),
                         tint = SiftTheme.colors.warning,
                         modifier = Modifier.size(14.dp)
                     )
@@ -273,7 +279,7 @@ fun ConversationRow(
                 if (conversation.isBlocked) {
                     Icon(
                         imageVector = Icons.Rounded.Block,
-                        contentDescription = "Blocked",
+                        contentDescription = stringResource(R.string.cd_blocked),
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(14.dp)
                     )
@@ -359,12 +365,12 @@ fun OtpCopyPill(
         ) {
             Icon(
                 imageVector = Icons.Rounded.ContentCopy,
-                contentDescription = "Copy OTP",
+                contentDescription = stringResource(R.string.cd_copy_otp),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(12.dp)
             )
             Text(
-                text = "Copy $code",
+                text = stringResource(R.string.otp_copy_pill, code),
                 style = MaterialTheme.typography.labelMedium.copy(
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.SemiBold,
@@ -440,7 +446,7 @@ fun CategoryFilterStrip(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = cat?.shortLabel ?: "All",
+                    text = cat?.shortLabel ?: stringResource(R.string.label_all),
                     style = MaterialTheme.typography.labelLarge.copy(
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                     ),
@@ -681,7 +687,7 @@ fun ConfirmActionDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Cancel",
+                    text = stringResource(R.string.action_cancel),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }

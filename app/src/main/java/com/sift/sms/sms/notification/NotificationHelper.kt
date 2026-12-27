@@ -117,10 +117,12 @@ class NotificationHelper @Inject constructor(
 
         val notificationId = notificationIdForThread(threadId)
 
+        val newMessageText = context.getString(R.string.notification_new_message)
+        val appName = context.getString(R.string.app_name)
         val (title, text) = when (privacy) {
             NotificationPrivacy.FULL -> displayName to body
-            NotificationPrivacy.SENDER_ONLY -> displayName to "New message"
-            NotificationPrivacy.HIDDEN -> "Sift" to "New message"
+            NotificationPrivacy.SENDER_ONLY -> displayName to newMessageText
+            NotificationPrivacy.HIDDEN -> appName to newMessageText
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -166,7 +168,7 @@ class NotificationHelper @Inject constructor(
         }
         builder.addAction(
             0,
-            "Mark read",
+            context.getString(R.string.notification_action_mark_read),
             PendingIntent.getBroadcast(
                 context,
                 notificationId + 1,
@@ -185,7 +187,7 @@ class NotificationHelper @Inject constructor(
             }
             builder.addAction(
                 0,
-                "Copy $otpCode",
+                context.getString(R.string.notification_action_copy_code, otpCode),
                 PendingIntent.getBroadcast(
                     context,
                     notificationId + 2,
@@ -194,8 +196,9 @@ class NotificationHelper @Inject constructor(
                 )
             )
         } else if (category == SmsCategory.PERSONAL) {
+            val replyLabel = context.getString(R.string.notification_action_reply)
             val remoteInput = RemoteInput.Builder(KEY_REPLY_TEXT)
-                .setLabel("Reply")
+                .setLabel(replyLabel)
                 .build()
             val replyIntent = Intent(context, NotificationActionReceiver::class.java).apply {
                 action = ACTION_REPLY
@@ -209,7 +212,7 @@ class NotificationHelper @Inject constructor(
                 replyIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
             )
-            val replyAction = NotificationCompat.Action.Builder(0, "Reply", replyPendingIntent)
+            val replyAction = NotificationCompat.Action.Builder(0, replyLabel, replyPendingIntent)
                 .addRemoteInput(remoteInput)
                 .build()
             builder.addAction(replyAction)
@@ -221,8 +224,8 @@ class NotificationHelper @Inject constructor(
         // Group summary notification
         val summary = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle("Sift")
-            .setContentText("New messages")
+            .setContentTitle(appName)
+            .setContentText(context.getString(R.string.notification_new_messages))
             .setGroup(GROUP_KEY_SMS)
             .setGroupSummary(true)
             .setAutoCancel(true)

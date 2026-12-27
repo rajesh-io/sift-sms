@@ -1,5 +1,6 @@
 package com.sift.sms.ui.screens.search
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,7 +38,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -49,6 +52,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.repository.SearchResults
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.SmsMessage
@@ -71,11 +75,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-enum class DateFilter(val label: String, val windowMs: Long) {
-    ALL("All time", 0L),
-    TODAY("Today", 24 * 60 * 60 * 1000L),
-    WEEK("7 days", 7 * 24 * 60 * 60 * 1000L),
-    MONTH("30 days", 30L * 24 * 60 * 60 * 1000L)
+enum class DateFilter(@StringRes val labelRes: Int, val windowMs: Long) {
+    ALL(R.string.search_filter_all, 0L),
+    TODAY(R.string.search_filter_today, 24 * 60 * 60 * 1000L),
+    WEEK(R.string.search_filter_week, 7 * 24 * 60 * 60 * 1000L),
+    MONTH(R.string.search_filter_month, 30L * 24 * 60 * 60 * 1000L)
 }
 
 @HiltViewModel
@@ -145,7 +149,7 @@ fun SearchScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         Text(
-            text = "Search",
+            text = stringResource(R.string.search_title),
             style = MaterialTheme.typography.headlineLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(
@@ -177,7 +181,7 @@ fun SearchScreen(
             Box(modifier = Modifier.weight(1f)) {
                 if (query.isEmpty()) {
                     Text(
-                        text = "Search messages, contacts, numbers",
+                        text = stringResource(R.string.search_placeholder),
                         style = MaterialTheme.typography.bodyLarge,
                         color = SiftTheme.colors.mutedText
                     )
@@ -198,7 +202,7 @@ fun SearchScreen(
             if (query.isNotEmpty()) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Clear search",
+                    contentDescription = stringResource(R.string.cd_clear_search),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .size(18.dp)
@@ -225,7 +229,7 @@ fun SearchScreen(
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = filter.label,
+                        text = stringResource(filter.labelRes),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (selected) MaterialTheme.colorScheme.background
                         else MaterialTheme.colorScheme.onSurfaceVariant
@@ -236,7 +240,7 @@ fun SearchScreen(
 
         if (query.isBlank()) {
             val suggestions = listOf("OTP", "debited", "delivered", "UPI", "invoice")
-            SettingsSectionHeader(title = "Quick filters")
+            SettingsSectionHeader(title = stringResource(R.string.search_section_quick_filters))
             LazyRow(
                 contentPadding = PaddingValues(horizontal = SiftSpacing.md, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -269,12 +273,15 @@ fun SearchScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    SettingsSectionHeader(title = "Recent searches")
+                    SettingsSectionHeader(title = stringResource(R.string.search_section_recent))
                     TextButton(
                         onClick = viewModel::clearHistory,
                         modifier = Modifier.padding(end = 8.dp)
                     ) {
-                        Text("Clear", style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            stringResource(R.string.action_clear),
+                            style = MaterialTheme.typography.labelMedium
+                        )
                     }
                 }
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -304,11 +311,11 @@ fun SearchScreen(
                             )
                             IconButton(
                                 onClick = { viewModel.removeHistory(item) },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Remove",
+                                    contentDescription = stringResource(R.string.cd_remove_search_history),
                                     tint = SiftTheme.colors.mutedText,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -320,8 +327,8 @@ fun SearchScreen(
         } else if (results.conversations.isEmpty() && results.messages.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Search,
-                title = "No matches found",
-                subtitle = "Nothing matched \"$query\". Try a different keyword or date range."
+                title = stringResource(R.string.search_empty_title),
+                subtitle = stringResource(R.string.search_empty_subtitle, query)
             )
         } else {
             LazyColumn(
@@ -329,7 +336,7 @@ fun SearchScreen(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 if (results.conversations.isNotEmpty()) {
-                    item { SettingsSectionHeader(title = "Conversations") }
+                    item { SettingsSectionHeader(title = stringResource(R.string.search_section_conversations)) }
                     items(results.conversations, key = { "c_${it.threadId}" }) { conv ->
                         ConversationRow(
                             conversation = conv,
@@ -348,7 +355,11 @@ fun SearchScreen(
                 }
 
                 if (results.messages.isNotEmpty()) {
-                    item { SettingsSectionHeader(title = "Messages (${results.messages.size})") }
+                    item {
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.search_section_messages, results.messages.size)
+                        )
+                    }
                     items(results.messages, key = { "m_${it.id}" }) { msg ->
                         SearchMessageRow(
                             message = msg,
@@ -415,7 +426,7 @@ private fun SearchMessageRow(
 private fun highlightMatches(
     text: String,
     query: String,
-    highlightColor: androidx.compose.ui.graphics.Color
+    highlightColor: Color
 ): AnnotatedString = buildAnnotatedString {
     append(text)
     val q = query.trim()

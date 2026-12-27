@@ -29,21 +29,29 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.model.BlockedSender
 import com.sift.sms.domain.model.Conversation
 import com.sift.sms.domain.model.SmsMessage
+import com.sift.sms.sms.ContactsResolver
+import com.sift.sms.ui.components.ConfirmActionDialog
 import com.sift.sms.ui.components.ConversationRow
 import com.sift.sms.ui.components.DateFormatters
 import com.sift.sms.ui.components.EmptyStateView
+import com.sift.sms.ui.components.SettingsSectionHeader
 import com.sift.sms.ui.theme.SiftSpacing
 import com.sift.sms.ui.theme.SiftTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -56,7 +64,7 @@ import javax.inject.Inject
 @HiltViewModel
 class CollectionsViewModel @Inject constructor(
     private val repository: SmsRepository,
-    val contactsResolver: com.sift.sms.sms.ContactsResolver
+    val contactsResolver: ContactsResolver
 ) : ViewModel() {
     val starred: StateFlow<List<SmsMessage>> = repository.observeStarredMessages()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -133,7 +141,10 @@ private fun CollectionTopBar(title: String, onBack: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(
+                Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = stringResource(R.string.action_back)
+            )
         }
         Text(text = title, style = MaterialTheme.typography.titleLarge)
     }
@@ -153,12 +164,12 @@ fun StarredMessagesScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        CollectionTopBar(title = "Starred messages", onBack = onBack)
+        CollectionTopBar(title = stringResource(R.string.collection_starred_title), onBack = onBack)
         if (messages.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Star,
-                title = "No starred messages",
-                subtitle = "Long-press any message inside a conversation to star it for quick access."
+                title = stringResource(R.string.starred_empty_title),
+                subtitle = stringResource(R.string.starred_empty_subtitle)
             )
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -196,7 +207,7 @@ fun StarredMessagesScreen(
                         IconButton(onClick = { viewModel.unstar(msg.id) }) {
                             Icon(
                                 Icons.Rounded.Star,
-                                contentDescription = "Unstar",
+                                contentDescription = stringResource(R.string.cd_unstar_message),
                                 tint = SiftTheme.colors.warning
                             )
                         }
@@ -225,12 +236,12 @@ fun ArchivedScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        CollectionTopBar(title = "Archived", onBack = onBack)
+        CollectionTopBar(title = stringResource(R.string.collection_archived_title), onBack = onBack)
         if (items.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Archive,
-                title = "No archived conversations",
-                subtitle = "Swipe right on any conversation in your inbox to archive it without deleting."
+                title = stringResource(R.string.archived_empty_title),
+                subtitle = stringResource(R.string.archived_empty_subtitle)
             )
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -248,7 +259,10 @@ fun ArchivedScreen(
                             onClick = { viewModel.restoreArchived(conv.threadId) },
                             modifier = Modifier.padding(end = 4.dp)
                         ) {
-                            Icon(Icons.Rounded.Unarchive, contentDescription = "Restore")
+                            Icon(
+                                Icons.Rounded.Unarchive,
+                                contentDescription = stringResource(R.string.cd_restore_conversation)
+                            )
                         }
                     }
                     HorizontalDivider(
@@ -275,12 +289,12 @@ fun SpamScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        CollectionTopBar(title = "Spam & blocked", onBack = onBack)
+        CollectionTopBar(title = stringResource(R.string.collection_spam_title), onBack = onBack)
         if (items.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Report,
-                title = "All clean",
-                subtitle = "Messages flagged as spam or from blocked senders appear here."
+                title = stringResource(R.string.spam_empty_title),
+                subtitle = stringResource(R.string.spam_empty_subtitle)
             )
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -295,7 +309,7 @@ fun SpamScreen(
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { viewModel.markNotSpam(conv.threadId, conv.address) }) {
-                            Text("Restore")
+                            Text(stringResource(R.string.action_restore))
                         }
                     }
                     HorizontalDivider(
@@ -321,12 +335,12 @@ fun BlockedSendersScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        CollectionTopBar(title = "Blocked senders", onBack = onBack)
+        CollectionTopBar(title = stringResource(R.string.blocked_title), onBack = onBack)
         if (senders.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Block,
-                title = "No blocked senders",
-                subtitle = "You can block any sender from their conversation details screen."
+                title = stringResource(R.string.blocked_empty_title),
+                subtitle = stringResource(R.string.blocked_empty_subtitle)
             )
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -350,7 +364,10 @@ fun BlockedSendersScreen(
                         }
                         Spacer(modifier = Modifier.width(8.dp))
                         IconButton(onClick = { viewModel.unblock(sender.address) }) {
-                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Unblock")
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = stringResource(R.string.cd_unblock_sender)
+                            )
                         }
                     }
                     HorizontalDivider(
@@ -371,22 +388,18 @@ fun TrashScreen(
 ) {
     val conversations by viewModel.trashed.collectAsStateWithLifecycle()
     val allTrashedMsgs by viewModel.trashedMessages.collectAsStateWithLifecycle()
-    val trashedThreadIds = androidx.compose.runtime.remember(conversations) {
+    val trashedThreadIds = remember(conversations) {
         conversations.map { it.threadId }.toSet()
     }
     // Show individually deleted messages only when their parent conversation isn't already listed above.
-    val individualMsgs = androidx.compose.runtime.remember(allTrashedMsgs, trashedThreadIds) {
+    val individualMsgs = remember(allTrashedMsgs, trashedThreadIds) {
         allTrashedMsgs.filter { it.threadId !in trashedThreadIds }
     }
     val totalCount = conversations.size + individualMsgs.size
 
-    var confirmEmpty by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var pendingDeleteForever by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf<Conversation?>(null)
-    }
-    var pendingDeleteMsgForever by androidx.compose.runtime.remember {
-        androidx.compose.runtime.mutableStateOf<SmsMessage?>(null)
-    }
+    var confirmEmpty by remember { mutableStateOf(false) }
+    var pendingDeleteForever by remember { mutableStateOf<Conversation?>(null) }
+    var pendingDeleteMsgForever by remember { mutableStateOf<SmsMessage?>(null) }
 
     Column(
         modifier = Modifier
@@ -401,17 +414,20 @@ fun TrashScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
             }
             Text(
-                text = "Recently deleted",
+                text = stringResource(R.string.collection_trash_title),
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.weight(1f)
             )
             if (totalCount > 0) {
                 TextButton(onClick = { confirmEmpty = true }) {
                     Text(
-                        text = "Empty",
+                        text = stringResource(R.string.trash_empty_action),
                         color = MaterialTheme.colorScheme.error
                     )
                 }
@@ -422,12 +438,12 @@ fun TrashScreen(
         if (totalCount == 0) {
             EmptyStateView(
                 icon = Icons.Rounded.DeleteOutline,
-                title = "Trash is empty",
-                subtitle = "Deleted messages stay here for 30 days before being permanently removed."
+                title = stringResource(R.string.trash_empty_title),
+                subtitle = stringResource(R.string.trash_empty_subtitle)
             )
         } else {
             Text(
-                text = "Items are permanently deleted after 30 days.",
+                text = stringResource(R.string.trash_retention_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = SiftTheme.colors.mutedText,
                 modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = 10.dp)
@@ -435,12 +451,14 @@ fun TrashScreen(
             LazyColumn(modifier = Modifier.fillMaxSize()) {
                 if (conversations.isNotEmpty()) {
                     item {
-                        com.sift.sms.ui.components.SettingsSectionHeader(title = "Conversations (${conversations.size})")
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.trash_section_conversations, conversations.size)
+                        )
                     }
                     items(conversations, key = { "c_${it.threadId}" }) { conv ->
                         val daysElapsed = ((System.currentTimeMillis() - (conv.deletedAt ?: System.currentTimeMillis())) /
                             (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
-                        val daysLeft = (30L - daysElapsed).coerceAtLeast(1L)
+                        val daysLeft = (30L - daysElapsed).coerceAtLeast(1L).toInt()
 
                         TrashItemRow(
                             title = conv.displayName,
@@ -454,13 +472,15 @@ fun TrashScreen(
 
                 if (individualMsgs.isNotEmpty()) {
                     item {
-                        com.sift.sms.ui.components.SettingsSectionHeader(title = "Messages (${individualMsgs.size})")
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.trash_section_messages, individualMsgs.size)
+                        )
                     }
                     items(individualMsgs, key = { "m_${it.id}" }) { msg ->
                         val daysElapsed = ((System.currentTimeMillis() - (msg.deletedAt ?: System.currentTimeMillis())) /
                             (24L * 60L * 60L * 1000L)).coerceAtLeast(0L)
-                        val daysLeft = (30L - daysElapsed).coerceAtLeast(1L)
-                        val name = androidx.compose.runtime.remember(msg.address) {
+                        val daysLeft = (30L - daysElapsed).coerceAtLeast(1L).toInt()
+                        val name = remember(msg.address) {
                             viewModel.resolveDisplayName(msg.address)
                         }
 
@@ -478,10 +498,10 @@ fun TrashScreen(
     }
 
     if (confirmEmpty) {
-        com.sift.sms.ui.components.ConfirmActionDialog(
-            title = "Empty trash?",
-            message = "This will permanently delete all $totalCount item(s) from Trash and your device.",
-            confirmLabel = "Empty trash",
+        ConfirmActionDialog(
+            title = stringResource(R.string.trash_empty_confirm_title),
+            message = pluralStringResource(R.plurals.trash_empty_confirm_message, totalCount, totalCount),
+            confirmLabel = stringResource(R.string.trash_empty_confirm_button),
             isDestructive = true,
             onConfirm = {
                 confirmEmpty = false
@@ -492,10 +512,10 @@ fun TrashScreen(
     }
 
     pendingDeleteForever?.let { target ->
-        com.sift.sms.ui.components.ConfirmActionDialog(
-            title = "Delete forever?",
-            message = "Permanently delete ${target.displayName}? This cannot be undone.",
-            confirmLabel = "Delete",
+        ConfirmActionDialog(
+            title = stringResource(R.string.trash_delete_forever_title),
+            message = stringResource(R.string.trash_delete_forever_message, target.displayName),
+            confirmLabel = stringResource(R.string.action_delete_forever),
             isDestructive = true,
             onConfirm = {
                 pendingDeleteForever = null
@@ -506,10 +526,10 @@ fun TrashScreen(
     }
 
     pendingDeleteMsgForever?.let { target ->
-        com.sift.sms.ui.components.ConfirmActionDialog(
-            title = "Delete message forever?",
-            message = "This cannot be undone.",
-            confirmLabel = "Delete",
+        ConfirmActionDialog(
+            title = stringResource(R.string.trash_delete_message_forever_title),
+            message = stringResource(R.string.trash_delete_message_forever_message),
+            confirmLabel = stringResource(R.string.action_delete_forever),
             isDestructive = true,
             onConfirm = {
                 pendingDeleteMsgForever = null
@@ -524,7 +544,7 @@ fun TrashScreen(
 private fun TrashItemRow(
     title: String,
     snippet: String,
-    daysLeft: Long,
+    daysLeft: Int,
     onRestore: () -> Unit,
     onDeleteForever: () -> Unit
 ) {
@@ -549,7 +569,7 @@ private fun TrashItemRow(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "$daysLeft day${if (daysLeft == 1L) "" else "s"} left",
+                    text = pluralStringResource(R.plurals.trash_days_left, daysLeft, daysLeft),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -557,14 +577,14 @@ private fun TrashItemRow(
             IconButton(onClick = onRestore) {
                 Icon(
                     Icons.Rounded.Unarchive,
-                    contentDescription = "Restore",
+                    contentDescription = stringResource(R.string.cd_restore_conversation),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
             }
             IconButton(onClick = onDeleteForever) {
                 Icon(
                     Icons.Rounded.DeleteOutline,
-                    contentDescription = "Delete forever",
+                    contentDescription = stringResource(R.string.cd_delete_forever),
                     tint = MaterialTheme.colorScheme.error
                 )
             }

@@ -1,6 +1,8 @@
 package com.sift.sms.ui.screens.onboarding
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,11 +18,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMosaic
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.WifiOff
@@ -39,8 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.sift.sms.R
 import com.sift.sms.ui.theme.SiftSpacing
 import com.sift.sms.ui.theme.SiftTheme
 
@@ -62,7 +69,7 @@ fun OnboardingScreen(
             .padding(horizontal = SiftSpacing.xl, vertical = SiftSpacing.lg),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top minimal brand mark + step indicator
+        // Top minimal brand mark + animated step indicator
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -70,7 +77,7 @@ fun OnboardingScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "sift",
+                    text = stringResource(R.string.app_wordmark),
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -84,10 +91,15 @@ fun OnboardingScreen(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 repeat(2) { idx ->
+                    val indicatorWidth by animateDpAsState(
+                        targetValue = if (step == idx) 22.dp else 8.dp,
+                        animationSpec = tween(220),
+                        label = "stepWidth"
+                    )
                     Box(
                         modifier = Modifier
                             .height(4.dp)
-                            .width(if (step == idx) 22.dp else 8.dp)
+                            .width(indicatorWidth)
                             .clip(CircleShape)
                             .background(
                                 if (step == idx) MaterialTheme.colorScheme.primary
@@ -129,7 +141,10 @@ fun OnboardingScreen(
                         contentColor = MaterialTheme.colorScheme.background
                     )
                 ) {
-                    Text("Get started", style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = stringResource(R.string.onboarding_get_started),
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             } else {
                 Button(
@@ -149,12 +164,12 @@ fun OnboardingScreen(
                         contentColor = MaterialTheme.colorScheme.background
                     )
                 ) {
-                    val label = when {
-                        !isDefaultSmsApp -> "Set as default SMS app"
-                        !hasSmsPermissions -> "Grant permissions"
-                        else -> "Open inbox"
+                    val labelRes = when {
+                        !isDefaultSmsApp -> R.string.onboarding_cta_default_sms
+                        !hasSmsPermissions -> R.string.onboarding_cta_permissions
+                        else -> R.string.onboarding_cta_open_inbox
                     }
-                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(labelRes), style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -163,14 +178,14 @@ fun OnboardingScreen(
                 ) {
                     TextButton(onClick = { onFinish(false) }) {
                         Text(
-                            text = "Skip for now",
+                            text = stringResource(R.string.onboarding_skip),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (!hasSmsPermissions) {
                         TextButton(onClick = { onFinish(true) }) {
                             Text(
-                                text = "Preview with samples",
+                                text = stringResource(R.string.onboarding_try_samples),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -184,17 +199,20 @@ fun OnboardingScreen(
 @Composable
 private fun WelcomeStep() {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center
     ) {
+        Spacer(modifier = Modifier.height(SiftSpacing.lg))
         Text(
-            text = "Messages,\nquietly sorted.",
+            text = stringResource(R.string.onboarding_welcome_title),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(SiftSpacing.md))
         Text(
-            text = "A calm, offline-first SMS organizer built for speed and privacy. No accounts, no ads, no cloud.",
+            text = stringResource(R.string.onboarding_welcome_subtitle),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -202,21 +220,22 @@ private fun WelcomeStep() {
 
         FeatureBullet(
             icon = Icons.Rounded.AutoAwesomeMosaic,
-            title = "Automatic local sorting",
-            subtitle = "Separates personal chats, OTPs, transactions, and promotions on your device."
+            title = stringResource(R.string.onboarding_bullet_sort_title),
+            subtitle = stringResource(R.string.onboarding_bullet_sort_desc)
         )
         Spacer(modifier = Modifier.height(SiftSpacing.lg))
         FeatureBullet(
             icon = Icons.Rounded.WifiOff,
-            title = "Zero internet required",
-            subtitle = "Sift does not even request the INTERNET permission. Your SMS never leaves your phone."
+            title = stringResource(R.string.onboarding_bullet_offline_title),
+            subtitle = stringResource(R.string.onboarding_bullet_offline_desc)
         )
         Spacer(modifier = Modifier.height(SiftSpacing.lg))
         FeatureBullet(
             icon = Icons.Rounded.Lock,
-            title = "Private by design",
-            subtitle = "Lock-screen privacy controls, optional biometric lock, and zero tracking SDKs."
+            title = stringResource(R.string.onboarding_bullet_privacy_title),
+            subtitle = stringResource(R.string.onboarding_bullet_privacy_desc)
         )
+        Spacer(modifier = Modifier.height(SiftSpacing.lg))
     }
 }
 
@@ -228,17 +247,20 @@ private fun SetupStep(
     onRequestPermissions: () -> Unit
 ) {
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.Center
     ) {
+        Spacer(modifier = Modifier.height(SiftSpacing.lg))
         Text(
-            text = "Quick setup",
+            text = stringResource(R.string.onboarding_setup_title),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(SiftSpacing.xs))
         Text(
-            text = "Grant access so Sift can receive, organize, and send your SMS messages natively.",
+            text = stringResource(R.string.onboarding_setup_subtitle),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -246,19 +268,20 @@ private fun SetupStep(
 
         SetupOptionCard(
             icon = Icons.Rounded.Sms,
-            title = "Default SMS app",
-            subtitle = "Required by Android to send, delete, and manage incoming messages.",
+            title = stringResource(R.string.onboarding_default_sms_title),
+            subtitle = stringResource(R.string.onboarding_default_sms_desc),
             completed = isDefaultSmsApp,
             onClick = onRequestDefaultSms
         )
         Spacer(modifier = Modifier.height(SiftSpacing.sm))
         SetupOptionCard(
             icon = Icons.Rounded.Lock,
-            title = "SMS, Contacts & Notifications",
-            subtitle = "Shows contact names, imports existing messages, and alerts you privately.",
+            title = stringResource(R.string.onboarding_permissions_title),
+            subtitle = stringResource(R.string.onboarding_permissions_desc),
             completed = hasSmsPermissions,
             onClick = onRequestPermissions
         )
+        Spacer(modifier = Modifier.height(SiftSpacing.lg))
     }
 }
 
@@ -308,7 +331,11 @@ private fun SetupOptionCard(
     completed: Boolean,
     onClick: () -> Unit
 ) {
-    val borderColor = if (completed) SiftTheme.colors.success.copy(alpha = 0.5f) else SiftTheme.colors.hairline
+    val borderColor = if (completed) {
+        SiftTheme.colors.success.copy(alpha = 0.5f)
+    } else {
+        SiftTheme.colors.hairline
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -345,9 +372,18 @@ private fun SetupOptionCard(
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = if (completed) "Ready" else subtitle,
+                text = if (completed) stringResource(R.string.label_ready) else subtitle,
                 style = MaterialTheme.typography.bodySmall,
                 color = if (completed) SiftTheme.colors.success else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (!completed) {
+            Spacer(modifier = Modifier.width(SiftSpacing.xs))
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = SiftTheme.colors.mutedText,
+                modifier = Modifier.size(18.dp)
             )
         }
     }

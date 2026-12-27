@@ -236,3 +236,9 @@ fun SiftSmsTheme(
         )
     }
 }
+
+fun paletteSwatchColor(palette: ColorPaletteTheme): Color = when (palette) {
+    ColorPaletteTheme.SIFT -> LightColorScheme.primary
+    ColorPaletteTheme.OCEAN -> OceanLightColorScheme.primary
+    ColorPaletteTheme.FOREST -> ForestLightColorScheme.primary
+}

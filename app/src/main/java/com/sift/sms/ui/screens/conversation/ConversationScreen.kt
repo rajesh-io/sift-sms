@@ -1,6 +1,9 @@
 package com.sift.sms.ui.screens.conversation
 
+import android.Manifest
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,6 +81,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -88,6 +93,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.local.PreferencesDataSource
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.classifier.SenderNormalizer
@@ -240,12 +246,6 @@ class ConversationViewModel @Inject constructor(
     }
 }
 
-private fun simLabelForSubscription(subscriptionId: Int, sims: List<SimInfo>): String? {
-    if (subscriptionId < 0) return null
-    val match = sims.firstOrNull { it.subscriptionId == subscriptionId }
-    return match?.let { "SIM ${it.slotIndex + 1}" }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConversationScreen(
@@ -268,11 +268,11 @@ fun ConversationScreen(
     var inspectMessage by remember { mutableStateOf<SmsMessage?>(null) }
     var confirmDeleteSelected by remember { mutableStateOf(false) }
     var confirmDeleteThread by remember { mutableStateOf(false) }
-    var pendingCopyLink by remember { mutableStateOf<String?>(null) }
+    var pendingCopyLink by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     var dontWarnAgain by remember { mutableStateOf(false) }
 
-    val phonePermLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        contract = androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    val phonePermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
     ) {
         viewModel.refreshSims()
     }
@@ -306,13 +306,15 @@ fun ConversationScreen(
         }
     }
 
-    fun requestCopyLink(url: String) {
+    fun requestCopyLink(url: String, isMultiple: Boolean = false) {
         if (state.linkCopyWarningEnabled) {
             dontWarnAgain = false
-            pendingCopyLink = url
+            pendingCopyLink = url to isMultiple
         } else {
             clipboard.setText(AnnotatedString(url))
-            scope.launch { snackbarHostState.showSnackbar("Link copied") }
+            val msgRes = if (isMultiple) R.string.conversation_links_copied_snackbar
+            else R.string.conversation_link_copied_snackbar
+            scope.launch { snackbarHostState.showSnackbar(context.getString(msgRes)) }
         }
     }
 
@@ -334,7 +336,10 @@ fun ConversationScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = viewModel::clearSelection) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close selection")
+                    Icon(
+                        Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.action_close_selection)
+                    )
                 }
                 Text(
                     text = "${state.selectedMessageIds.size}",
@@ -347,12 +352,22 @@ fun ConversationScreen(
                         .joinToString("\n\n") { it.body }
                     clipboard.setText(AnnotatedString(text))
                     viewModel.clearSelection()
-                    scope.launch { snackbarHostState.showSnackbar("Copied") }
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            context.getString(R.string.conversation_copied_snackbar)
+                        )
+                    }
                 }) {
-                    Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy")
+                    Icon(
+                        Icons.Rounded.ContentCopy,
+                        contentDescription = stringResource(R.string.action_copy)
+                    )
                 }
                 IconButton(onClick = viewModel::starSelected) {
-                    Icon(Icons.Rounded.Star, contentDescription = "Star")
+                    Icon(
+                        Icons.Rounded.Star,
+                        contentDescription = stringResource(R.string.action_star)
+                    )
                 }
                 if (state.selectedMessageIds.size == 1) {
                     val single = state.messages.firstOrNull { it.id in state.selectedMessageIds }
@@ -360,7 +375,10 @@ fun ConversationScreen(
                         if (single != null) inspectMessage = single
                         viewModel.clearSelection()
                     }) {
-                        Icon(Icons.Rounded.Info, contentDescription = "Message details")
+                        Icon(
+                            Icons.Rounded.Info,
+                            contentDescription = stringResource(R.string.conversation_cd_message_details)
+                        )
                     }
                     IconButton(onClick = {
                         if (single != null) {
@@ -368,17 +386,25 @@ fun ConversationScreen(
                                 type = "text/plain"
                                 putExtra(Intent.EXTRA_TEXT, single.body)
                             }
-                            context.startActivity(Intent.createChooser(sendIntent, "Share message"))
+                            context.startActivity(
+                                Intent.createChooser(
+                                    sendIntent,
+                                    context.getString(R.string.conversation_share_title)
+                                )
+                            )
                         }
                         viewModel.clearSelection()
                     }) {
-                        Icon(Icons.Rounded.Share, contentDescription = "Share")
+                        Icon(
+                            Icons.Rounded.Share,
+                            contentDescription = stringResource(R.string.action_share)
+                        )
                     }
                 }
                 IconButton(onClick = { confirmDeleteSelected = true }) {
                     Icon(
                         Icons.Rounded.DeleteOutline,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(R.string.action_delete),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -392,7 +418,10 @@ fun ConversationScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back)
+                    )
                 }
                 if (conversation != null) {
                     Row(
@@ -427,16 +456,19 @@ fun ConversationScreen(
                 }
                 Box {
                     IconButton(onClick = { showMenu = true }) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = "Conversation menu")
+                        Icon(
+                            Icons.Rounded.MoreVert,
+                            contentDescription = stringResource(R.string.conversation_menu_cd)
+                        )
                     }
                     DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Change category") },
+                            text = { Text(stringResource(R.string.conversation_menu_category)) },
                             leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Label, null) },
                             onClick = { showMenu = false; showCategorySheet = true }
                         )
                         DropdownMenuItem(
-                            text = { Text("Details & options") },
+                            text = { Text(stringResource(R.string.conversation_menu_details)) },
                             leadingIcon = { Icon(Icons.Rounded.Person, null) },
                             onClick = {
                                 showMenu = false
@@ -444,7 +476,7 @@ fun ConversationScreen(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Mark as unread") },
+                            text = { Text(stringResource(R.string.conversation_menu_unread)) },
                             leadingIcon = { Icon(Icons.Rounded.MarkEmailUnread, null) },
                             onClick = {
                                 showMenu = false
@@ -453,7 +485,7 @@ fun ConversationScreen(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Archive") },
+                            text = { Text(stringResource(R.string.conversation_menu_archive)) },
                             leadingIcon = { Icon(Icons.Rounded.Archive, null) },
                             onClick = {
                                 showMenu = false
@@ -462,7 +494,12 @@ fun ConversationScreen(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Delete conversation", color = MaterialTheme.colorScheme.error) },
+                            text = {
+                                Text(
+                                    stringResource(R.string.conversation_menu_delete),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
                             leadingIcon = {
                                 Icon(
                                     Icons.Rounded.DeleteOutline,
@@ -492,7 +529,7 @@ fun ConversationScreen(
                 ) {
                     Column {
                         Text(
-                            text = "VERIFICATION CODE",
+                            text = stringResource(R.string.conversation_otp_header),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -506,7 +543,11 @@ fun ConversationScreen(
                         code = latestOtp,
                         onClick = {
                             clipboard.setText(AnnotatedString(latestOtp))
-                            scope.launch { snackbarHostState.showSnackbar("OTP $latestOtp copied") }
+                            scope.launch {
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.toast_otp_copied, latestOtp)
+                                )
+                            }
                         }
                     )
                 }
@@ -529,7 +570,7 @@ fun ConversationScreen(
                 val prev = state.messages.getOrNull(index - 1)
                 val showDate = prev == null || !DateFormatters.isSameDay(prev.timestamp, message.timestamp)
                 val isSelected = message.id in state.selectedMessageIds
-                val simLabel = simLabelForSubscription(message.subscriptionId, state.activeSims)
+                val simLabel = viewModel.resolveSimLabel(message.subscriptionId, state.activeSims)
                 val links = remember(message.body) { SenderNormalizer.extractLinks(message.body) }
 
                 if (showDate) {
@@ -541,7 +582,7 @@ fun ConversationScreen(
                     simLabel = simLabel,
                     links = links,
                     isSelected = isSelected,
-                    onCopyLink = { url -> requestCopyLink(url) },
+                    onCopyLink = { url, isMultiple -> requestCopyLink(url, isMultiple) },
                     onClick = {
                         if (inSelectionMode) {
                             viewModel.toggleMessageSelection(message.id)
@@ -556,7 +597,8 @@ fun ConversationScreen(
 
         // Composer OR Google Messages-style "can't reply" banner
         HorizontalDivider(thickness = 0.5.dp, color = SiftTheme.colors.hairline)
-        if (!canReply && conversation != null) {
+        if (!canReply) {
+            val address = conversation?.address.orEmpty()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -573,7 +615,7 @@ fun ConversationScreen(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "You can't reply to this sender. Messages from ${conversation.address} are sent from an automated number.",
+                    text = stringResource(R.string.conversation_cant_reply, address),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -594,7 +636,7 @@ fun ConversationScreen(
                             .background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .border(1.dp, SiftTheme.colors.hairline, RoundedCornerShape(999.dp))
                             .clickable {
-                                phonePermLauncher.launch(android.Manifest.permission.READ_PHONE_STATE)
+                                phonePermLauncher.launch(Manifest.permission.READ_PHONE_STATE)
                             }
                             .padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -607,7 +649,7 @@ fun ConversationScreen(
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
-                            text = "Tap to enable SIM 1 / SIM 2 info & switcher",
+                            text = stringResource(R.string.conversation_enable_sim_info),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -619,7 +661,7 @@ fun ConversationScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Send via",
+                            text = stringResource(R.string.conversation_send_via),
                             style = MaterialTheme.typography.labelSmall,
                             color = SiftTheme.colors.mutedText
                         )
@@ -650,8 +692,18 @@ fun ConversationScreen(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = "SIM ${sim.slotIndex + 1}" +
-                                        if (sim.carrierName.isNotBlank()) " · ${sim.carrierName}" else "",
+                                    text = if (sim.carrierName.isNotBlank()) {
+                                        stringResource(
+                                            R.string.conversation_sim_label_with_carrier,
+                                            sim.slotIndex + 1,
+                                            sim.carrierName
+                                        )
+                                    } else {
+                                        stringResource(
+                                            R.string.conversation_sim_label,
+                                            sim.slotIndex + 1
+                                        )
+                                    },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (active) MaterialTheme.colorScheme.background
                                     else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -677,7 +729,7 @@ fun ConversationScreen(
                     ) {
                         if (draftText.isEmpty()) {
                             Text(
-                                text = "Text message",
+                                text = stringResource(R.string.conversation_message_hint),
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = SiftTheme.colors.mutedText
                             )
@@ -719,7 +771,7 @@ fun ConversationScreen(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.Send,
-                            contentDescription = "Send SMS",
+                            contentDescription = stringResource(R.string.conversation_send_cd),
                             tint = if (canSend) Color.White else SiftTheme.colors.mutedText,
                             modifier = Modifier.size(20.dp)
                         )
@@ -730,7 +782,7 @@ fun ConversationScreen(
     }
 
     // Link copy security warning dialog
-    pendingCopyLink?.let { url ->
+    pendingCopyLink?.let { (url, isMultiple) ->
         AlertDialog(
             onDismissRequest = { pendingCopyLink = null },
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -742,12 +794,15 @@ fun ConversationScreen(
                 )
             },
             title = {
-                Text("Copy link from SMS?", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(R.string.conversation_link_warning_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Links in SMS messages can sometimes lead to phishing or unsafe sites. Make sure you trust the sender before opening this link.",
+                        text = stringResource(R.string.conversation_link_warning_body),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -776,7 +831,7 @@ fun ConversationScreen(
                             onCheckedChange = { dontWarnAgain = it }
                         )
                         Text(
-                            text = "Don't show this warning again",
+                            text = stringResource(R.string.conversation_link_warning_dont_ask),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -790,10 +845,12 @@ fun ConversationScreen(
                     }
                     clipboard.setText(AnnotatedString(url))
                     pendingCopyLink = null
-                    scope.launch { snackbarHostState.showSnackbar("Link copied") }
+                    val msgRes = if (isMultiple) R.string.conversation_links_copied_snackbar
+                    else R.string.conversation_link_copied_snackbar
+                    scope.launch { snackbarHostState.showSnackbar(context.getString(msgRes)) }
                 }) {
                     Text(
-                        text = "Copy link",
+                        text = stringResource(R.string.conversation_link_warning_confirm),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -801,7 +858,10 @@ fun ConversationScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingCopyLink = null }) {
-                    Text("Cancel", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        stringResource(R.string.action_cancel),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         )
@@ -812,7 +872,7 @@ fun ConversationScreen(
         ModalBottomSheet(onDismissRequest = { showCategorySheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
-                    text = "Move conversation to",
+                    text = stringResource(R.string.conversation_move_category_title),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = SiftSpacing.md, vertical = SiftSpacing.sm)
                 )
@@ -825,7 +885,12 @@ fun ConversationScreen(
                                 viewModel.changeCategory(cat)
                                 showCategorySheet = false
                                 scope.launch {
-                                    snackbarHostState.showSnackbar("Moved to ${cat.displayName}")
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(
+                                            R.string.conversation_moved_snackbar,
+                                            cat.displayName
+                                        )
+                                    )
                                 }
                             }
                             .padding(horizontal = SiftSpacing.md, vertical = 14.dp),
@@ -859,8 +924,9 @@ fun ConversationScreen(
 
     // Message details bottom sheet
     inspectMessage?.let { msg ->
-        val simLabel = simLabelForSubscription(msg.subscriptionId, state.activeSims)
+        val simLabel = viewModel.resolveSimLabel(msg.subscriptionId, state.activeSims)
         val links = remember(msg.body) { SenderNormalizer.extractLinks(msg.body) }
+        val statusLabel = stringResource(statusLabelRes(msg.status))
 
         ModalBottomSheet(onDismissRequest = { inspectMessage = null }) {
             Column(
@@ -869,24 +935,40 @@ fun ConversationScreen(
                     .padding(start = SiftSpacing.md, end = SiftSpacing.md, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Message details", style = MaterialTheme.typography.titleLarge)
-                DetailLine("From", msg.address, mono = true)
-                DetailLine("Time", DateFormatters.formatFullTimestamp(msg.timestamp))
-                DetailLine("Category", msg.category.displayName)
-                DetailLine("Status", msg.status.name.lowercase().replaceFirstChar { it.uppercase() })
+                Text(
+                    stringResource(R.string.conversation_details_sheet_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                DetailLine(stringResource(R.string.conversation_detail_from), msg.address, mono = true)
+                DetailLine(
+                    stringResource(R.string.conversation_detail_time),
+                    DateFormatters.formatFullTimestamp(msg.timestamp)
+                )
+                DetailLine(stringResource(R.string.conversation_detail_category), msg.category.displayName)
+                DetailLine(stringResource(R.string.conversation_detail_status), statusLabel)
                 if (simLabel != null) {
                     DetailLine(
-                        if (msg.direction == MessageDirection.INCOMING) "Received on" else "Sent via",
+                        stringResource(
+                            if (msg.direction == MessageDirection.INCOMING) {
+                                R.string.conversation_detail_received_on
+                            } else {
+                                R.string.conversation_detail_sent_via
+                            }
+                        ),
                         simLabel
                     )
                 }
                 if (!msg.otpCode.isNullOrBlank()) {
-                    DetailLine("Detected OTP", msg.otpCode, mono = true)
+                    DetailLine(
+                        stringResource(R.string.conversation_detail_otp),
+                        msg.otpCode,
+                        mono = true
+                    )
                 }
                 if (links.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Links",
+                        text = stringResource(R.string.conversation_detail_links),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -896,7 +978,7 @@ fun ConversationScreen(
                                 url = link,
                                 onClick = {
                                     inspectMessage = null
-                                    requestCopyLink(link)
+                                    requestCopyLink(link, isMultiple = false)
                                 }
                             )
                         }
@@ -910,7 +992,11 @@ fun ConversationScreen(
                             .clickable {
                                 clipboard.setText(AnnotatedString(msg.body))
                                 inspectMessage = null
-                                scope.launch { snackbarHostState.showSnackbar("Message copied") }
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        context.getString(R.string.conversation_message_copied_snackbar)
+                                    )
+                                }
                             },
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.surfaceContainerLow
@@ -922,7 +1008,10 @@ fun ConversationScreen(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Copy", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                stringResource(R.string.action_copy),
+                                style = MaterialTheme.typography.labelLarge
+                            )
                         }
                     }
                     Surface(
@@ -933,7 +1022,12 @@ fun ConversationScreen(
                                     type = "text/plain"
                                     putExtra(Intent.EXTRA_TEXT, msg.body)
                                 }
-                                context.startActivity(Intent.createChooser(sendIntent, "Forward message"))
+                                context.startActivity(
+                                    Intent.createChooser(
+                                        sendIntent,
+                                        context.getString(R.string.conversation_forward_title)
+                                    )
+                                )
                                 inspectMessage = null
                             },
                         shape = RoundedCornerShape(12.dp),
@@ -946,7 +1040,10 @@ fun ConversationScreen(
                         ) {
                             Icon(Icons.Rounded.Share, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Forward", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                stringResource(R.string.action_forward),
+                                style = MaterialTheme.typography.labelLarge
+                            )
                         }
                     }
                 }
@@ -956,9 +1053,13 @@ fun ConversationScreen(
 
     if (confirmDeleteSelected) {
         ConfirmActionDialog(
-            title = "Move ${state.selectedMessageIds.size} message(s) to Trash?",
-            message = "Deleted messages stay in Recently deleted for 30 days before permanent removal.",
-            confirmLabel = "Move to Trash",
+            title = pluralStringResource(
+                R.plurals.conversation_delete_messages_title,
+                state.selectedMessageIds.size,
+                state.selectedMessageIds.size
+            ),
+            message = stringResource(R.string.conversation_delete_messages_message),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 confirmDeleteSelected = false
@@ -970,9 +1071,9 @@ fun ConversationScreen(
 
     if (confirmDeleteThread) {
         ConfirmActionDialog(
-            title = "Move conversation to Trash?",
-            message = "It will stay in Recently deleted for 30 days before permanent removal.",
-            confirmLabel = "Move to Trash",
+            title = stringResource(R.string.conversation_delete_thread_title),
+            message = stringResource(R.string.conversation_delete_thread_message),
+            confirmLabel = stringResource(R.string.action_move_to_trash),
             isDestructive = true,
             onConfirm = {
                 confirmDeleteThread = false
@@ -982,6 +1083,14 @@ fun ConversationScreen(
             onDismiss = { confirmDeleteThread = false }
         )
     }
+}
+
+private fun statusLabelRes(status: MessageStatus): Int = when (status) {
+    MessageStatus.SENDING -> R.string.status_sending
+    MessageStatus.SENT -> R.string.status_sent
+    MessageStatus.DELIVERED -> R.string.status_delivered
+    MessageStatus.FAILED -> R.string.status_failed
+    MessageStatus.RECEIVED -> R.string.status_received
 }
 
 @Composable
@@ -1011,7 +1120,7 @@ private fun MessageBubble(
     simLabel: String?,
     links: List<String>,
     isSelected: Boolean,
-    onCopyLink: (String) -> Unit,
+    onCopyLink: (String, Boolean) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
@@ -1061,13 +1170,13 @@ private fun MessageBubble(
                 modifier = Modifier.widthIn(max = 300.dp)
             ) {
                 links.forEach { url ->
-                    LinkCopyChip(url = url, onClick = { onCopyLink(url) })
+                    LinkCopyChip(url = url, onClick = { onCopyLink(url, false) })
                 }
                 if (links.size > 1) {
                     LinkCopyChip(
                         url = links.joinToString("\n"),
-                        customLabel = "Copy all (${links.size})",
-                        onClick = { onCopyLink(links.joinToString("\n")) }
+                        customLabel = stringResource(R.string.conversation_copy_all_links, links.size),
+                        onClick = { onCopyLink(links.joinToString("\n"), true) }
                     )
                 }
             }
@@ -1082,7 +1191,7 @@ private fun MessageBubble(
             if (message.isStarred) {
                 Icon(
                     imageVector = Icons.Rounded.Star,
-                    contentDescription = "Starred",
+                    contentDescription = stringResource(R.string.cd_starred),
                     tint = SiftTheme.colors.warning,
                     modifier = Modifier.size(11.dp)
                 )
@@ -1109,7 +1218,7 @@ private fun MessageBubble(
                 }
                 Icon(
                     imageVector = icon,
-                    contentDescription = message.status.name,
+                    contentDescription = stringResource(statusLabelRes(message.status)),
                     tint = tint,
                     modifier = Modifier.size(13.dp)
                 )
@@ -1154,7 +1263,7 @@ private fun LinkCopyChip(
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = if (customLabel != null) label else "Copy $label",
+                text = customLabel ?: stringResource(R.string.conversation_copy_link_chip, label),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

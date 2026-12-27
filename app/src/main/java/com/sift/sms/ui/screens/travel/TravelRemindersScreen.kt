@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -50,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.sift.sms.R
 import com.sift.sms.data.repository.SmsRepository
 import com.sift.sms.domain.travel.TravelParser
 import com.sift.sms.domain.travel.TravelReminder
@@ -118,12 +120,18 @@ fun TravelRemindersScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = stringResource(R.string.action_back)
+                )
             }
             Column {
-                Text(text = "Travel reminders", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    text = "Detected locally from your SMS",
+                    text = stringResource(R.string.travel_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Text(
+                    text = stringResource(R.string.travel_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = SiftTheme.colors.mutedText
                 )
@@ -134,8 +142,8 @@ fun TravelRemindersScreen(
         if (state.upcoming.isEmpty() && state.past.isEmpty()) {
             EmptyStateView(
                 icon = Icons.Rounded.Luggage,
-                title = "No travel bookings found",
-                subtitle = "Confirmed flight, train, and bus SMS (IndiGo, Air India, IRCTC, redBus, etc.) are automatically organized here offline."
+                title = stringResource(R.string.travel_empty_title),
+                subtitle = stringResource(R.string.travel_empty_subtitle)
             )
         } else {
             LazyColumn(
@@ -143,7 +151,11 @@ fun TravelRemindersScreen(
                 contentPadding = PaddingValues(bottom = 28.dp)
             ) {
                 if (state.upcoming.isNotEmpty()) {
-                    item { SettingsSectionHeader(title = "Upcoming (${state.upcoming.size})") }
+                    item {
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.travel_section_upcoming, state.upcoming.size)
+                        )
+                    }
                     items(state.upcoming, key = { "u_${it.messageId}" }) { reminder ->
                         TravelCard(
                             reminder = reminder,
@@ -177,7 +189,11 @@ fun TravelRemindersScreen(
                 }
 
                 if (state.past.isNotEmpty()) {
-                    item { SettingsSectionHeader(title = "Past (${state.past.size})") }
+                    item {
+                        SettingsSectionHeader(
+                            title = stringResource(R.string.travel_section_past, state.past.size)
+                        )
+                    }
                     items(state.past, key = { "p_${it.messageId}" }) { reminder ->
                         TravelCard(
                             reminder = reminder,
@@ -274,7 +290,7 @@ private fun TravelCard(
                         ) {
                             Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(12.dp))
                             Text(
-                                text = "PNR ${reminder.pnr}",
+                                text = stringResource(R.string.travel_pnr_label, reminder.pnr),
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = FontFamily.Monospace)
                             )
                         }
@@ -298,7 +314,7 @@ private fun TravelCard(
                                 modifier = Modifier.size(12.dp)
                             )
                             Text(
-                                text = "Add to Calendar",
+                                text = stringResource(R.string.travel_add_to_calendar),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
