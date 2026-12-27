@@ -40,8 +40,8 @@ Only the latest release on the `main` branch receives security fixes. Older preb
 
 | Version | Supported |
 | --- | --- |
-| Latest release (`v1.5.1` / `main`) | Yes |
-| Older versions (`<= v1.5.0`) | No |
+| Latest release (`v1.5.2` / `main`) | Yes |
+| Older versions (`<= v1.5.1`) | No |
 
 ## Verification Note
 

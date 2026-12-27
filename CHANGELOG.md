@@ -6,6 +6,8 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [1.5.2] — `versionCode 8` (2026-12-27)
+
 ### Added
 - Official Apache License 2.0 (`LICENSE`) and `NOTICE` file (`Copyright 2026 Rajesh Pradhan`).
 - Open-source community files: `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`.

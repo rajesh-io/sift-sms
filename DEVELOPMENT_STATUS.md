@@ -1,6 +1,6 @@
 # Development Status — Sift SMS Organizer
 
-Last updated: 2026-12-27 (`v1.5.1`, `versionCode = 7`)
+Last updated: 2026-12-27 (`v1.5.2`, `versionCode = 8`)
 
 ## Implemented
 
@@ -47,4 +47,4 @@ Last updated: 2026-12-27 (`v1.5.1`, `versionCode = 7`)
 - **Live Android Emulator / Device Testing:** No Android emulator binary or AVD image is available in this build VM. Visual layout, animations, keyboard transitions, dual-SIM hardware behavior, carrier delivery reports, biometric prompts, and `Add to Calendar` intents require verification on a physical Android device or local emulator.
 - **Actual App Screenshots:** Placeholder documentation exists at `docs/screenshots/README.md`; screenshots must be captured from a real device/emulator.
 - **Signed Release APK:** No release keystore is configured in this environment, so release signing (`SIFT_KEYSTORE_*` secrets) has not been executed end-to-end.
-- **Release History Summary:** `v1.0.0` (initial app) → `v1.1.0` (12h time, link chips, IME, contacts, bulk promo delete, non-replyable bar) → `v1.2.0` (dual-SIM fix, Room v2 Trash) → `v1.3.0` (Trash individual msgs, queued contact names, biometric fix, FAB, New Message history) → `v1.4.0` (loading screen, multi-link Copy all, Ocean/Forest palettes, Privacy promise, JSON backup, travel reminders) → `v1.5.0` (AES-256-GCM encrypted backup, Transactions/Travel categories) → `v1.5.1` (encrypted-only import, updated tab order).
+- **Release History Summary:** `v1.0.0` (initial app) → `v1.1.0` (12h time, link chips, IME, contacts, bulk promo delete, non-replyable bar) → `v1.2.0` (dual-SIM fix, Room v2 Trash) → `v1.3.0` (Trash individual msgs, queued contact names, biometric fix, FAB, New Message history) → `v1.4.0` (loading screen, multi-link Copy all, Ocean/Forest palettes, Privacy promise, JSON backup, travel reminders) → `v1.5.0` (AES-256-GCM encrypted backup, Transactions/Travel categories) → `v1.5.1` (encrypted-only import, updated tab order) → `v1.5.2` (copywriting centralization in `strings.xml`, Apache-2.0 license, docs, GitHub templates, CI & signed draft release workflow).

@@ -72,7 +72,8 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.SIFT_KEYSTORE_BASE64 }}
         run: |
-          echo "$KEYSTORE_B64" | base64 --decode > "${RUNNER_TEMP}/sift-release.jks"
+          printf '%s' "$KEYSTORE_B64" | tr -d '[:space:]' | base64 -d > "${RUNNER_TEMP}/sift-release.jks"
+          test -s "${RUNNER_TEMP}/sift-release.jks"
 
       - name: Run unit & database tests
         run: gradle testDebugUnitTest --no-daemon
@@ -98,6 +99,7 @@ jobs:
           if [ "${{ steps.signing.outputs.configured }}" = "true" ]; then
             APK_SRC="app/build/outputs/apk/release/app-release.apk"
             APK_NAME="sift-sms-${VERSION}.apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK_SRC"
           else
             APK_SRC="app/build/outputs/apk/release/app-release-unsigned.apk"
             APK_NAME="sift-sms-${VERSION}-release-unsigned.apk"

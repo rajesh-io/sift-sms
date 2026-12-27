@@ -232,7 +232,7 @@ Contributions are welcome—bug reports, documentation improvements, tests, and 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Clean Architecture layers, Room v2 schema, SMS sync, dual-SIM handling, and design system
 - [PRIVACY.md](PRIVACY.md) — Verified privacy guarantees, permissions, retention, and encrypted backup details
 - [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) — Honest matrix of implemented, partial, unimplemented, and unverified areas
-- [CHANGELOG.md](CHANGELOG.md) — Version history from `v1.0.0` to `v1.5.1`
+- [CHANGELOG.md](CHANGELOG.md) — Version history from `v1.0.0` to `v1.5.2`
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Development setup, conventions, and pull request workflow
 - [SECURITY.md](SECURITY.md) — Responsible disclosure guidelines
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Community expectations

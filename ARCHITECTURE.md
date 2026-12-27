@@ -1,6 +1,6 @@
 # Architecture — Sift SMS Organizer
 
-Last updated: 2026-12-27 (`v1.5.1`, `versionCode = 7`)
+Last updated: 2026-12-27 (`v1.5.2`, `versionCode = 8`)
 
 ## Overview
 

@@ -1,6 +1,6 @@
 # Privacy Policy & Security Model — Sift
 
-Last updated: 2026-12-27 (`v1.5.1`)
+Last updated: 2026-12-27 (`v1.5.2`)
 
 Sift is built to be **offline-first** and **privacy-focused**. This document describes what Sift accesses, stores, and does—verified directly against the source code and `AndroidManifest.xml`.
 
