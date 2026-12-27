@@ -1,18 +1,18 @@
 # Sift SMS Organizer — Prebuilt APKs
 
-## Latest: v1.5.0 (`versionCode = 6`)
+## Latest: v1.5.1 (`versionCode = 7`)
 
 | File | Size | Signed | Notes |
 | --- | --- | --- | --- |
-| `sift-sms-v1.5.0-debug.apk` | 20 MB | Debug-signed | Ready to sideload and install on Android 8.0+ (API 26+) |
-| `sift-sms-v1.5.0-release-unsigned.apk` | 2.6 MB | Unsigned | R8-minified production build; sign with your own keystore before installing |
+| `sift-sms-v1.5.1-debug.apk` | 20 MB | Debug-signed | Ready to sideload and install on Android 8.0+ (API 26+) |
+| `sift-sms-v1.5.1-release-unsigned.apk` | 2.6 MB | Unsigned | R8-minified production build; sign with your own keystore before installing |
 
-### What's new in v1.5.0
-- **Encrypted Export / Import Backup (`AES-256-GCM`)**: Protects backup files with a user-chosen passphrase derived via `PBKDF2WithHmacSHA256` (120,000 iterations, random 16-byte salt & 12-byte IV, 128-bit GCM auth tag). Plaintext SMS content cannot be read or tampered with outside Sift. Legacy unencrypted `v1.4.0` JSON backups remain importable.
-- **Renamed `Finance` → `Transactions`** across inbox category chips
-- **Added `Travel & Booking` tab (`Travel` chip)**: Flight, train, bus, hotel, and confirmed booking SMS are now automatically classified into their own dedicated category tab (in addition to the Travel Reminders ticket view)
+### What's new in v1.5.1
+- **Encrypted backups only:** Removed the legacy unencrypted `v1.4.0` JSON import option—unencrypted files are now rejected with a clear message
+- **Updated category tab order:** **All → Personal → OTPs → Transactions → Travel → Promos → Other**
 
 ## Previous Releases
+- `v1.5.0` (`versionCode = 6`): AES-256-GCM encrypted backup export/import, `Transactions` label, `Travel & Booking` category tab
 - `v1.4.0` (`versionCode = 5`): Setup loading screen, multi-link Copy all, Ocean/Forest palettes, Privacy promise, JSON backup/restore, Travel reminders
 - `v1.3.0` (`versionCode = 4`): Trash individual messages + sync fix, queued contact names, biometric lock fix, circular FAB, New Message history
 - `v1.2.0` (`versionCode = 3`): Android 13+ dual-SIM fix, reactive SIM toggle, Room `v2` migration, 30-day Trash
@@ -24,5 +24,5 @@ Checksums are in [`SHA256SUMS.txt`](SHA256SUMS.txt).
 ## Install (Debug APK)
 
 ```bash
-adb install -r sift-sms-v1.5.0-debug.apk
+adb install -r sift-sms-v1.5.1-debug.apk
 ```

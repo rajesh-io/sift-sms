@@ -1,6 +1,6 @@
 # Development Status — Sift SMS Organizer
 
-Last updated: 2026-12-27 (`v1.5.0`, `versionCode = 6`)
+Last updated: 2026-12-27 (`v1.5.1`, `versionCode = 7`)
 
 ## Release History & Fixes
 
@@ -11,7 +11,8 @@ Last updated: 2026-12-27 (`v1.5.0`, `versionCode = 6`)
 | `v1.2.0` (code 3) | Fixed Android 13+ `SimHelper.getPhoneNumber()` `SecurityException` that emptied active SIM list, reactive SIM refresh + 1-tap Phone permission chip, `subscriptionId` backfill, Room `v1 → v2` non-destructive `MIGRATION_1_2`, 30-day **Recently deleted (Trash)** screen & auto-purge |
 | `v1.3.0` (code 4) | Fixed Trash hiding individually deleted messages & `syncMessages()` resetting `deletedAt`; fixed Biometric Lock cold-start bypass (`initialValue = null`, `isUnlocked = false`, `onStop` re-lock, enrollment check); normalized `ContactsResolver` cache keys for queued SMS; circular floating **Create SMS** FAB; **New Message** shows existing chat history |
 | `v1.4.0` (code 5) | Removed redundant top-right compose button; added **"Setting up your inbox"** loading screen after onboarding permissions; removed 3-link cap + added **"Copy all (N)"** chip for multi-link SMS; cleaner Privacy Promise sheet; added **Nordic Ocean** & **Emerald Forest** palettes alongside **Sift Vermilion** & Material You; versioned forward/backward-compatible JSON **Export/Import backup**; local **Travel reminders** (flights, trains, buses) with PNR copy & **Add to Calendar** |
-| `v1.5.0` (code 6) | **AES-256-GCM encrypted backup export/import** (`PBKDF2WithHmacSHA256`, 120k iterations, random salt & IV, masked passphrase dialogs, backward-compatible with legacy v1.4.0 unencrypted backups); renamed `Finance` tab chip to **`Transactions`**; added dedicated **`Travel & Booking`** (`SmsCategory.TRAVEL`, `Travel` chip) category with automatic classification |
+| `v1.5.0` (code 6) | **AES-256-GCM encrypted backup export/import** (`PBKDF2WithHmacSHA256`, 120k iterations, random salt & IV, masked passphrase dialogs); renamed `Finance` tab chip to **`Transactions`**; added dedicated **`Travel & Booking`** (`SmsCategory.TRAVEL`, `Travel` chip) category |
+| `v1.5.1` (code 7) | Removed legacy unencrypted `v1.4.0` JSON import option (encrypted backups only); reordered tabs to **All, Personal, OTPs, Transactions, Travel, Promos, Other** |
 
 ## Current Status
 

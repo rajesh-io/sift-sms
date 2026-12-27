@@ -152,7 +152,8 @@ class RuleBasedSmsClassifierTest {
         assertThat(flight.category).isEqualTo(SmsCategory.TRAVEL)
         assertThat(train.category).isEqualTo(SmsCategory.TRAVEL)
         assertThat(bus.category).isEqualTo(SmsCategory.TRAVEL)
-        assertThat(SmsCategory.TRANSACTIONS.shortLabel).isEqualTo("Transactions")
-        assertThat(SmsCategory.TRAVEL.shortLabel).isEqualTo("Travel")
+        assertThat(SmsCategory.entries.map { it.shortLabel }).containsExactly(
+            "Personal", "OTPs", "Transactions", "Travel", "Promos", "Other"
+        ).inOrder()
     }
 }

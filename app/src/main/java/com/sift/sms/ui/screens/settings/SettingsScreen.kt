@@ -131,11 +131,6 @@ class SettingsViewModel @Inject constructor(
         onResult(runCatching { repository.exportEncryptedBackup(BuildConfig.VERSION_NAME, passphrase) })
     }
 
-    fun importBackup(json: String, onResult: (Result<com.sift.sms.data.backup.BackupStats>) -> Unit) =
-        viewModelScope.launch {
-            onResult(runCatching { repository.importBackupJson(json) })
-        }
-
     fun importEncryptedBackup(
         encryptedContent: String,
         passphrase: String,
@@ -226,22 +221,8 @@ fun SettingsScreen(
             importPassphraseError = null
             pendingImportEncryptedContent = raw
         } else {
-            // Backward compatibility: still allow importing legacy unencrypted v1.4.0 JSON backups
-            viewModel.importBackup(raw) { result ->
-                result.fold(
-                    onSuccess = { stats ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar(
-                                "Imported ${stats.messagesCount} new messages (${stats.conversationsCount} chats)"
-                            )
-                        }
-                    },
-                    onFailure = { err ->
-                        scope.launch {
-                            snackbarHostState.showSnackbar("Import failed: ${err.localizedMessage}")
-                        }
-                    }
-                )
+            scope.launch {
+                snackbarHostState.showSnackbar("Only encrypted Sift backup files are supported.")
             }
         }
     }
@@ -387,7 +368,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Icons.Rounded.Sync,
                 title = "Import backup",
-                subtitle = "Decrypt & restore encrypted or legacy backup files",
+                subtitle = "Decrypt & restore an encrypted Sift backup",
                 onClick = {
                     importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*"))
                 }

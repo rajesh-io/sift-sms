@@ -390,9 +390,9 @@ fun CategoryFilterStrip(
     val options: List<SmsCategory?> = listOf(
         null,
         SmsCategory.PERSONAL,
+        SmsCategory.OTP,
         SmsCategory.TRANSACTIONS,
         SmsCategory.TRAVEL,
-        SmsCategory.OTP,
         SmsCategory.PROMOTIONS,
         SmsCategory.OTHER
     )
