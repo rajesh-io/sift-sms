@@ -103,9 +103,10 @@ See [`docs/screenshots/README.md`](docs/screenshots/README.md) for screenshot no
 - **Archived** hides conversations from the main inbox without deleting them.
 - **Recently deleted** keeps deleted conversations and individual messages for **30 days** before permanent removal, with one-tap restore, **Delete forever**, and **Empty trash**.
 
-### Themes
+### Themes & App Icons
 - Independently tuned **Light**, **Dark**, and **Follow system** modes.
 - Three built-in palettes: **Sift Vermilion** (warm paper & vermilion), **Nordic Ocean** (cool slate & cerulean), and **Emerald Forest** (soft sage & botanical green), plus **Dynamic color (Material You)** on Android 12+.
+- **8 launcher app icons** (**Classic**, **Midnight**, **Sage**, **Ember**, **Mono**, **Lavender**, **Obsidian**, **Snow**) selectable in **Settings → Appearance → App icon**, all with adaptive layers and dedicated Android 13+ monochrome themed icon cutouts. *(Some launchers may take a few seconds to refresh cached icons.)*
 
 ---
 
@@ -231,7 +232,7 @@ Contributions are welcome—bug reports, documentation improvements, tests, and 
 - [ARCHITECTURE.md](ARCHITECTURE.md) — Clean Architecture layers, Room v2 schema, SMS sync, dual-SIM handling, and design system
 - [PRIVACY.md](PRIVACY.md) — Verified privacy guarantees, permissions, retention, and encrypted backup details
 - [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) — Honest matrix of implemented, partial, unimplemented, and unverified areas
-- [CHANGELOG.md](CHANGELOG.md) — Version history from `v1.0.0` to `v1.5.2`
+- [CHANGELOG.md](CHANGELOG.md) — Version history from `v1.0.0` to `v1.5.3`
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Development setup, conventions, and pull request workflow
 - [SECURITY.md](SECURITY.md) — Responsible disclosure guidelines
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) — Community expectations

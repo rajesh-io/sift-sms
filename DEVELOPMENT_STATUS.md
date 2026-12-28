@@ -1,6 +1,6 @@
 # Development Status — Sift SMS Organizer
 
-Last updated: 2026-12-27 (`v1.5.2`, `versionCode = 8`)
+Last updated: 2026-12-28 (`v1.5.3`, `versionCode = 9`)
 
 ## Implemented
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-27 (`v1.5.2`, `versionCode = 8`)
 | Notifications | Implemented | Category channels, preview privacy (`Full`, `Sender only`, `Hidden`), quiet promotions by default, grouping, Mark read / Copy OTP / Inline Reply actions |
 | Biometric App Lock | Implemented | Cold-start safe DataStore load, `onStop()` re-lock, `BiometricManager` enrollment check before enabling |
 | Themes & Palettes | Implemented | Light / Dark / System; **Sift Vermilion**, **Nordic Ocean**, **Emerald Forest**; Dynamic color on Android 12+ |
+| Multiple App Icons | Implemented | 8 adaptive launcher icons (`Classic`, `Midnight`, `Sage`, `Ember`, `Mono`, `Lavender`, `Obsidian`, `Snow`) via `activity-alias`, dedicated `evenOdd` monochrome cutout, DataStore persistence, startup reconciliation, `Settings → Appearance → App icon` grid UI |
 | Encrypted Backup Export/Import | Implemented | `PBKDF2WithHmacSHA256` (120k) + `AES/GCM/NoPadding` (256-bit) via Storage Access Framework; legacy unencrypted JSON import rejected |
 | Setup Loading Screen | Implemented | **Setting up your inbox** screen shown between permission grant and completion of initial sync |
 | String Resources & Copywriting | Implemented | User-facing strings, `<plurals>`, and accessibility descriptions centralized in `app/src/main/res/values/strings.xml`; fixed inaccurate "permanent delete" and stale "finance" wording |

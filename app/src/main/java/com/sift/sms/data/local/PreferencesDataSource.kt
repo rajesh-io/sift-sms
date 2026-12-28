@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.sift.sms.domain.model.AppIcon
 import com.sift.sms.domain.model.AppPreferences
 import com.sift.sms.domain.model.NotificationPrivacy
 import com.sift.sms.domain.model.ThemeMode
@@ -28,6 +29,7 @@ class PreferencesDataSource @Inject constructor(
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val COLOR_PALETTE = stringPreferencesKey("color_palette")
         val USE_DYNAMIC_COLOR = booleanPreferencesKey("use_dynamic_color")
+        val APP_ICON = stringPreferencesKey("app_icon")
         val NOTIFICATION_PRIVACY = stringPreferencesKey("notification_privacy")
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val PROMO_NOTIFICATIONS = booleanPreferencesKey("promo_notifications")
@@ -43,6 +45,7 @@ class PreferencesDataSource @Inject constructor(
             themeMode = ThemeMode.fromId(prefs[Keys.THEME_MODE]),
             colorPalette = com.sift.sms.domain.model.ColorPaletteTheme.fromId(prefs[Keys.COLOR_PALETTE]),
             useDynamicColor = prefs[Keys.USE_DYNAMIC_COLOR] ?: false,
+            appIcon = AppIcon.fromId(prefs[Keys.APP_ICON]),
             notificationPrivacy = NotificationPrivacy.fromId(prefs[Keys.NOTIFICATION_PRIVACY]),
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             promoNotificationsEnabled = prefs[Keys.PROMO_NOTIFICATIONS] ?: false,
@@ -64,6 +67,10 @@ class PreferencesDataSource @Inject constructor(
 
     suspend fun setUseDynamicColor(enabled: Boolean) {
         context.siftDataStore.edit { it[Keys.USE_DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setAppIcon(icon: AppIcon) {
+        context.siftDataStore.edit { it[Keys.APP_ICON] = icon.id }
     }
 
     suspend fun setNotificationPrivacy(privacy: NotificationPrivacy) {

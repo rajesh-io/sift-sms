@@ -92,6 +92,18 @@ app/src/main/java/com/sift/sms/
 - Material 3 foundation customized with restrained typography, tabular numerals for OTPs/sender IDs, hairline dividers, and cardless list hierarchy.
 - Three curated palettes (**Sift Vermilion**, **Nordic Ocean**, **Emerald Forest**) tuned independently for Light and Dark modes, plus Material You dynamic color on Android 12+.
 
+### 11. Dynamic Launcher Icons (`activity-alias`)
+- `MainActivity` remains permanently enabled and hosts `SEND`/`SENDTO` (`sms:`, `smsto:`, `mms:`, `mmsto:`) so default SMS behavior, notifications, and deep links are never disrupted.
+- The `MAIN`/`LAUNCHER` intent-filter lives on 8 `<activity-alias>` entries (`.launcher.Classic` through `.launcher.Snow`) targeting `.MainActivity`. Only `.launcher.Classic` is enabled by default.
+- `AppIcon` (`domain/model/AppIcon.kt`) is the single source of truth for persisted IDs, alias suffixes, and preview colors; `AppIconManager` (`launcher/AppIconManager.kt`) enables the target alias **before** disabling the others using `PackageManager.DONT_KILL_APP`, resolves component classes against `AppIcon.MANIFEST_NAMESPACE` (`com.sift.sms`) so debug builds with `applicationIdSuffix = ".debug"` resolve cleanly, and reconciles drifted states on startup in `SiftApplication`.
+- All 8 icons provide adaptive layers in `res/mipmap-anydpi-v26/` and share a dedicated `evenOdd` cutout `res/drawable/ic_launcher_monochrome.xml` for crisp Android 13+ themed icons.
+- **Launcher caching caveat:** Some Android launchers cache icons briefly or refresh/reset the task when the previously active alias is disabled. The selected icon is persisted to DataStore **before** calling `PackageManager`.
+- **Adding a new icon variant:**
+  1. Add `ic_launcher_<id>_background.xml` and `ic_launcher_<id>_foreground.xml` in `res/drawable/` (within the 66×66dp safe zone of the 108×108dp viewport).
+  2. Add `ic_launcher_<id>.xml` and `ic_launcher_<id>_round.xml` in `res/mipmap-anydpi-v26/` referencing `@drawable/ic_launcher_monochrome`.
+  3. Add an `<activity-alias android:name=".launcher.<Name>" android:enabled="false" android:targetActivity=".MainActivity">` entry in `AndroidManifest.xml`.
+  4. Add the new entry to `AppIcon` enum (`domain/model/AppIcon.kt`), string entries in `strings.xml`, and `nameRes()`/`descRes()` mappings in `AppIconScreen.kt`.
+
 ## Data Flow
 
 ```text

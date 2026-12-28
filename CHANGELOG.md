@@ -6,6 +6,15 @@ The format loosely follows [Keep a Changelog](https://keepachangelog.com/en/1.1.
 
 ## [Unreleased]
 
+## [1.5.3] — `versionCode 9` (2026-12-28)
+
+### Added
+- **Multiple App Icons Personalisation (`Settings → Appearance → App icon`):** Choose from 8 minimalist adaptive launcher icons (**Classic**, **Midnight**, **Sage**, **Ember**, **Mono**, **Lavender**, **Obsidian**, **Snow**).
+- Dedicated `evenOdd` cutout monochrome icon layer (`ic_launcher_monochrome.xml`) for crisp Android 13+ Material You themed icons.
+- `AppIcon` domain model, DataStore persistence (`app_icon`), `AppIconManager` safe `activity-alias` switcher (enables target before disabling others, `DONT_KILL_APP`, debug/release namespace safe, startup reconciliation in `SiftApplication`), and 8 `<activity-alias>` entries in `AndroidManifest.xml`.
+- Polished 2-column `AppIconScreen` with live vector previews, subtle press/selection animations, haptic feedback, accessibility descriptions, live miniature preview row in Settings, and honest launcher caching notice.
+- 8 Robolectric unit tests in `AppIconManagerTest` covering defaults, fallback, single active alias switching, repeated switching, debug namespace safety, duplicate reconciliation, and `MainActivity` preservation.
+
 ## [1.5.2] — `versionCode 8` (2026-12-27)
 
 ### Added

@@ -120,6 +120,7 @@ data class AppPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val colorPalette: ColorPaletteTheme = ColorPaletteTheme.SIFT,
     val useDynamicColor: Boolean = false,
+    val appIcon: AppIcon = AppIcon.DEFAULT,
     val notificationPrivacy: NotificationPrivacy = NotificationPrivacy.FULL,
     val notificationsEnabled: Boolean = true,
     val promoNotificationsEnabled: Boolean = false,

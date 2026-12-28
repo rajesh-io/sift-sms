@@ -22,8 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Notifications
@@ -162,6 +164,7 @@ class SettingsViewModel @Inject constructor(
 @Composable
 fun SettingsScreen(
     onOpenBlockedSenders: () -> Unit,
+    onOpenAppIcon: () -> Unit,
     onRequestDefaultSms: () -> Unit,
     snackbarHostState: SnackbarHostState,
     viewModel: SettingsViewModel = hiltViewModel()
@@ -314,6 +317,24 @@ fun SettingsScreen(
                     }
                 )
             }
+            SettingsRow(
+                icon = Icons.Rounded.GridView,
+                title = stringResource(R.string.settings_app_icon_title),
+                subtitle = stringResource(prefs.appIcon.nameRes()),
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppIconPreview(icon = prefs.appIcon, size = 28.dp)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = SiftTheme.colors.mutedText,
+                            modifier = Modifier.height(20.dp).width(20.dp)
+                        )
+                    }
+                },
+                onClick = onOpenAppIcon
+            )
         }
 
         // Notifications

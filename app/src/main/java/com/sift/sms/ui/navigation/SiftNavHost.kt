@@ -61,6 +61,7 @@ import com.sift.sms.ui.screens.conversation.ConversationScreen
 import com.sift.sms.ui.screens.conversation.NewMessageScreen
 import com.sift.sms.ui.screens.inbox.InboxScreen
 import com.sift.sms.ui.screens.search.SearchScreen
+import com.sift.sms.ui.screens.settings.AppIconScreen
 import com.sift.sms.ui.screens.settings.SettingsScreen
 import com.sift.sms.ui.theme.SiftTheme
 
@@ -87,6 +88,7 @@ sealed class SiftRoute(val route: String) {
     data object Trash : SiftRoute("trash")
     data object Spam : SiftRoute("spam")
     data object Blocked : SiftRoute("blocked")
+    data object AppIcon : SiftRoute("app_icon")
 }
 
 private data class BottomTab(
@@ -228,6 +230,7 @@ fun SiftNavHost(
             composable(SiftRoute.Settings.route) {
                 SettingsScreen(
                     onOpenBlockedSenders = { navController.navigate(SiftRoute.Blocked.route) },
+                    onOpenAppIcon = { navController.navigate(SiftRoute.AppIcon.route) },
                     onRequestDefaultSms = onRequestDefaultSms,
                     snackbarHostState = snackbarHostState
                 )
@@ -326,6 +329,17 @@ fun SiftNavHost(
             composable(SiftRoute.Blocked.route) {
                 BlockedSendersScreen(
                     onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = SiftRoute.AppIcon.route,
+                enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Left, tween(220)) },
+                popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Right, tween(200)) }
+            ) {
+                AppIconScreen(
+                    onBack = { navController.popBackStack() },
+                    snackbarHostState = snackbarHostState
                 )
             }
         }

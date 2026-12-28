@@ -373,4 +373,31 @@
     <string name="privacy_promise_item_clean_detail">No analytics SDKs, no ad networks, and no sign-in required.</string>
     <string name="settings_section_about">About</string>
     <string name="settings_about_subtitle">Version %1$s · Offline-first · Apache License 2.0</string>
+
+    <!-- App Icon personalization -->
+    <string name="settings_app_icon_title">App icon</string>
+    <string name="app_icon_screen_title">App Icon</string>
+    <string name="app_icon_screen_subtitle">Choose a launcher icon to match your home screen. All variants support Android themed icons.</string>
+    <string name="app_icon_selected_label">Selected</string>
+    <string name="app_icon_preview_cd">%1$s app icon</string>
+    <string name="app_icon_preview_selected_cd">%1$s app icon, selected</string>
+    <string name="app_icon_changed_snackbar">App icon set to %1$s. Your launcher may take a moment to update.</string>
+    <string name="app_icon_change_failed_snackbar">Could not update the launcher icon. Please try again.</string>
+    <string name="app_icon_footer_note">Some launchers cache icons briefly or show a short refresh delay after switching. Your messages, settings, and SMS role are never affected.</string>
+    <string name="app_icon_name_classic">Classic</string>
+    <string name="app_icon_desc_classic">Original warm paper &amp; ink</string>
+    <string name="app_icon_name_midnight">Midnight</string>
+    <string name="app_icon_desc_midnight">Deep navy &amp; cerulean</string>
+    <string name="app_icon_name_sage">Sage</string>
+    <string name="app_icon_desc_sage">Muted sage green</string>
+    <string name="app_icon_name_ember">Ember</string>
+    <string name="app_icon_desc_ember">Warm terracotta</string>
+    <string name="app_icon_name_mono">Mono</string>
+    <string name="app_icon_desc_mono">Minimal monochrome</string>
+    <string name="app_icon_name_lavender">Lavender</string>
+    <string name="app_icon_desc_lavender">Muted dusk violet</string>
+    <string name="app_icon_name_obsidian">Obsidian</string>
+    <string name="app_icon_desc_obsidian">Dark graphite &amp; vermilion</string>
+    <string name="app_icon_name_snow">Snow</string>
+    <string name="app_icon_desc_snow">Clean daylight paper</string>
 </resources>
